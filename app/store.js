@@ -31,6 +31,7 @@ export const pages = async jid => (await all('jid', jid)).map(r => r.data).filte
   .sort((a, b) => a.meta.order - b.meta.order || (a.id < b.id ? -1 : 1));
 export const fonts = async () => (await all('jid', 'fonts')).map(r => r.data);
 export const stickers = async () => (await all('jid', 'stickers')).map(r => r.data);
+export const layouts = async () => (await all('jid', 'layouts')).map(r => r.data).filter(l => !l.del).sort((a, b) => b.at - a.at);
 export const kvGet = k => tx('kv', 'readonly', (s, ret) => { s.get(k).onsuccess = e => ret(e.target.result); });
 export const kvSet = (k, v) => tx('kv', 'readwrite', s => { s.put(v, k); });
 

@@ -15,6 +15,10 @@
 - Find: typed words, labels, bookmarks and names in every journal
 - Shelves and favorites for journals
 - Recently deleted pages and journals can be brought back
+- Fill bucket: tap inside a shape, a calendar box or a coloring page
+- 9 original coloring pages. Paint never covers the lines
+- Save a journal as a PDF with its cover
+- Her own layouts, saved from any decorated page
 - Shapes, washi tape in 20 patterns, typed text in 5 fonts, photos, 105 picture stickers in tabs and 36 label stickers
 - Her own fonts: T tool, **Font**, **Add a font**
 - Select, move, resize, turn, duplicate, undo and redo

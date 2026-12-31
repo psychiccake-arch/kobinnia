@@ -2,6 +2,7 @@
 import { drawCover } from './covers.js';
 import { paper } from './paint.js';
 import { landscape } from './landscape.js';
+import { COLORING, isColoring, drawLines } from './coloring.js';
 export const W = 1000, H = 1400;
 export const size = meta => meta.land ? [H, W] : [W, H];
 export const PAPERS = { White: '#ffffff', Ivory: '#fbf7ec', Blush: '#fceff0', Mint: '#edf6f0', Sky: '#edf4fb', Lilac: '#f3effa', Kraft: '#e3d1b4', Night: '#23283a' };
@@ -132,15 +133,19 @@ export const TEMPLATES = {
   recipe: ['Recipe', 'Journaling', c => { c.title('Recipe'); c.text('Serves', 60, 185, 21, { c: c.mute }); c.ln(130, 188, 300, 188); c.text('Time', 340, 185, 21, { c: c.mute }); c.ln(395, 188, 560, 188); c.sec('Ingredients', 50, 215, 330, 760, 'checks'); c.sec('Steps', 405, 215, 545, 760, 'rules'); c.sec('Photo', 50, 1000, 435, 340, 'box'); c.sec('Notes for next time', 515, 1000, 435, 340, 'rules'); }],
   project: ['Project', 'Journaling', c => { c.title('Project'); c.sec('The idea', 50, 165, 900, 230, 'rules'); c.sec('Tasks', 50, 420, 435, 560, 'checks'); c.sec('Sketches', 515, 420, 435, 560, 'box'); c.sec('Supplies', 50, 1005, 435, 335, 'checks'); c.sec('Notes', 515, 1005, 435, 335, 'rules'); }]
 };
+for (const k in COLORING) TEMPLATES[k] = [COLORING[k], 'Coloring', () => {}];
 const WIDE = landscape({ MONTHS, DAYS, HEAD, dim, weekDays, range, mini, month });
-export const GROUPS = ['Calendars', 'Trackers', 'Lists', 'Journaling', 'Paper'];
+export const GROUPS = ['Calendars', 'Trackers', 'Lists', 'Journaling', 'Coloring', 'Paper'];
 
 export function drawTemplate(g, meta, redraw) {
   if (meta.tpl === 'cover') { g.save(); drawCover(g, meta.opt, redraw, meta.land); return g.restore(); }
   g.fillStyle = PAPERS[meta.paper] || '#fff'; g.fillRect(0, 0, ...size(meta));
+  if (isColoring(meta.tpl)) return drawLines(g, meta.tpl, ...size(meta), isDark(meta.paper));
   const t = TEMPLATES[meta.tpl], n = new Date(), o = { y: n.getFullYear(), m: n.getMonth(), d: n.getDate(), ...meta.opt, paper: meta.paper, accent: meta.accent, land: meta.land };
   if (t) { g.save(); (meta.land ? WIDE[meta.tpl] : t[2])(kit(g, o)); g.restore(); }
 }
+// Coloring pages keep their lines on top of the paint.
+export const drawOver = (g, meta) => { if (isColoring(meta.tpl)) drawLines(g, meta.tpl, ...size(meta), isDark(meta.paper)); };
 // The places on a calendar page that lead to another page.
 let scratch = null; const known = new Map();
 export function spots(meta) {

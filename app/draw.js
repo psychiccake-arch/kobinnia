@@ -1,5 +1,5 @@
 // Turns page items into pixels.
-import { size, drawTemplate, isDark } from './templates.js';
+import { size, drawTemplate, drawOver, isDark } from './templates.js';
 import { stickerBitmap } from './stickers.js';
 import { get } from './store.js';
 import { MORE } from './tapes.js';
@@ -74,10 +74,19 @@ export function picture(id, redraw) {
   }, () => pics.delete(id));
   return null;
 }
+// A bucket fill: closed loops around its own middle. Rubbed-out paths (e) are in page units, like on paint.
+const fills = new WeakMap(), holed = new WeakMap(), fillPath = it => { let p = fills.get(it.p); if (!p) { fills.set(it.p, p = new Path2D()); for (const l of it.p) { p.moveTo(l[0], l[1]); for (let i = 2; i < l.length; i += 2) p.lineTo(l[i], l[i + 1]); p.closePath(); } } return p; };
+function drawFill(g, it) {
+  const body = q => { q.translate(it.x, it.y); q.rotate(it.rot || 0); q.scale(it.w / it.bw, it.w / it.bw); q.fillStyle = it.c; q.fill(fillPath(it), 'evenodd'); }; g.globalAlpha *= it.a ?? 1; if (!it.e) return body(g);
+  const m = g.getTransform(), k = Math.min(3, Math.hypot(m.a, m.b)), b = bounds(it); let h = holed.get(it);
+  if (!h || h.k !== k) { h = { k, c: document.createElement('canvas') }; h.c.width = Math.max(1, Math.ceil((b[2] - b[0]) * k)); h.c.height = Math.max(1, Math.ceil((b[3] - b[1]) * k)); const q = h.c.getContext('2d'); q.setTransform(k, 0, 0, k, -b[0] * k, -b[1] * k); q.save(); body(q); q.restore(); q.globalCompositeOperation = 'destination-out'; q.lineCap = q.lineJoin = 'round'; for (const [r, ...p] of it.e) { q.lineWidth = r * 2; q.beginPath(); q.moveTo(p[0], p[1]); if (p.length < 4) q.lineTo(p[0] + .01, p[1]); for (let i = 2; i < p.length; i += 2) q.lineTo(p[i], p[i + 1]); q.stroke(); } holed.set(it, h); }
+  g.drawImage(h.c, b[0], b[1], b[2] - b[0], b[3] - b[1]);
+}
 export function drawItem(g, it, dark, redraw) {
   if (it.cl) { const { cl, ...bare } = it; let b = bares.get(it); if (!b) bares.set(it, b = bare); return through(g, cl, !dark && mixes(it), q => drawItem(q, b, dark, redraw)); }
   g.save();
   if (it.t === 's' && isPaint(it)) drawPaint(g, it, dark);
+  else if (it.t === 'f') drawFill(g, it);
   else if (isRibbon(it)) drawRibbon(g, it);
   else if (it.t === 's') {
     let p = paths.get(it); if (!p) paths.set(it, p = build(it));
@@ -121,7 +130,7 @@ export function drawPage(g, page, skip, redraw) {
   const list = sorted(page).filter(it => !skip?.has(it.id)), dark = isDark(page.meta.paper);
   if (list.some(i => i.t === 'm')) drawSmudged(g, page.meta, list, 'page', redraw);
   else { drawTemplate(g, page.meta, redraw); for (const it of list) drawItem(g, it, dark, redraw); }
-  g.restore();
+  drawOver(g, page.meta); g.restore();
 }
 export function thumb(canvas, page, width) {
   const [W, H] = size(page.meta); canvas.style.aspectRatio = W + '/' + H;
@@ -144,6 +153,11 @@ export function hit(it, x, y, r) {
   if (it.t === 's' || it.t === 'm') { const p = it.pts, d = r + it.w / 2; if (p.length === 3) return Math.hypot(p[0] - x, p[1] - y) < d; for (let i = 3; i < p.length; i += 3) if (seg(x, y, p[i - 3], p[i - 2], p[i], p[i + 1]) < d) return true; return false; }
   if (it.t === 'w') return seg(x, y, ...it.pts) < r + it.w / 2;
   const a = -(it.rot || 0), dx = x - it.x, dy = y - it.y, u = dx * Math.cos(a) - dy * Math.sin(a), v = dx * Math.sin(a) + dy * Math.cos(a);
+  if (it.t === 'f') {
+    const k = it.bw / it.w, a = u * k, b = v * k, R = r * k; let inside = false, near = false; if (Math.abs(u) > it.w / 2 + r || Math.abs(v) > it.h / 2 + r) return false;
+    for (const l of it.p) for (let i = 0, j = l.length - 2; i < l.length; j = i, i += 2) { if (l[i + 1] > b !== l[j + 1] > b && a < (l[j] - l[i]) * (b - l[i + 1]) / (l[j + 1] - l[i + 1]) + l[i]) inside = !inside; if (R && seg(a, b, l[j], l[j + 1], l[i], l[i + 1]) < R) near = true; }
+    if (!inside && !near) return false; return !it.e?.some(([z, ...p]) => { if (p.length < 4) return Math.hypot(p[0] - x, p[1] - y) < z - r; for (let i = 2; i < p.length; i += 2) if (seg(x, y, p[i - 2], p[i - 1], p[i], p[i + 1]) < z - r) return true; return false; });
+  }
   return Math.abs(u) < it.w / 2 + r && Math.abs(v) < it.h / 2 + r;
 }
 // Cut the part of a stroke within r of (x,y). Returns null if untouched, else the leftover pieces.
@@ -160,7 +174,7 @@ export function cut(it, x, y, r) {
 export function transform(it, m) {
   const c = Math.cos(m.rot) * m.s, s = Math.sin(m.rot) * m.s, f = (x, y) => [m.cx + (x - m.cx) * c - (y - m.cy) * s + m.dx, m.cy + (x - m.cx) * s + (y - m.cy) * c + m.dy], o = { ...it }, r2 = v => Math.round(v * 100) / 100;
   if (it.t === 's' || it.t === 'w' || it.t === 'm') { const k = it.t === 'w' ? 2 : 3; o.pts = it.pts.slice(); for (let i = 0; i < o.pts.length; i += k) { const q = f(o.pts[i], o.pts[i + 1]); o.pts[i] = r2(q[0]); o.pts[i + 1] = r2(q[1]); } o.w = it.w * m.s; if (it.e) o.e = it.e.map(([r, ...q]) => { const n = [r * m.s]; for (let i = 0; i < q.length; i += 2) n.push(...f(q[i], q[i + 1]).map(r2)); return n; }); }
-  else { [o.x, o.y] = f(it.x, it.y); o.w = it.w * m.s; o.h = it.h * m.s; o.rot = (it.rot || 0) + m.rot; if (it.size) o.size = it.size * m.s; if (it.q) o.q = it.q * m.s; }
+  else { [o.x, o.y] = f(it.x, it.y); o.w = it.w * m.s; o.h = it.h * m.s; o.rot = (it.rot || 0) + m.rot; if (it.size) o.size = it.size * m.s; if (it.q) o.q = it.q * m.s; if (it.e) o.e = it.e.map(([r, ...q]) => { const n = [r * m.s]; for (let i = 0; i < q.length; i += 2) n.push(...f(q[i], q[i + 1]).map(r2)); return n; }); }
   if (it.cl) { const [x, y] = f(it.cl.x, it.cl.y); o.cl = { ...it.cl, x: r2(x), y: r2(y), w: it.cl.w * m.s, h: it.cl.h * m.s, rot: (it.cl.rot || 0) + m.rot }; }
   return o;
 }
