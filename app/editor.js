@@ -6,6 +6,7 @@ import * as D from './draw.js';
 import { NAMES, WORD_NAMES, wordOf, ratio, stickerBitmap } from './stickers.js';
 import { el, btn, sheet, toast, swatches } from './ui.js';
 import * as fonts from './fonts.js';
+import { drawSmudged, forgetSmudges, liveSmudge } from './smudge.js';
 import { BRUSHES, PAINTS, isPaint, mixes, rubOut } from './paint.js';
 
 const INK = ['#22282c', '#5b6470', '#d9543f', '#d9694f', '#d58a1f', '#4d8f6b', '#3b82a0', '#3557a8', '#7a67b8', '#c2578a', '#ffffff'];
@@ -13,7 +14,7 @@ const HI = ['#ffe066', '#ffc09f', '#f7a8c4', '#b8e3a8', '#a5dcf0', '#cdbdf2'];
 const base = document.querySelector('#base'), live = document.querySelector('#live'), stage = document.querySelector('#stage');
 const bg = base.getContext('2d'), lg = live.getContext('2d');
 const S = Object.assign({ tool: 'pen', finger: 'draw' }, JSON.parse(localStorage.getItem('tools') || '{}'));
-for (const [k, v] of Object.entries({ pen: { c: INK[0], w: 5 }, fine: { c: INK[0], w: 4 }, hi: { c: HI[0], w: 30 }, paint: { b: 'water', c: PAINTS[12], w: 46, a: 85, ws: {} }, shape: { c: INK[6], w: 5, kind: 'line' }, erase: { w: 16, mode: 'precise' }, tape: { c: '#ee9fb6', w: 46, pat: 'stripes' }, text: { c: INK[0], size: 34, font: 'Nunito' } })) S[k] = { ...v, ...S[k] };
+for (const [k, v] of Object.entries({ pen: { c: INK[0], w: 5 }, fine: { c: INK[0], w: 4 }, hi: { c: HI[0], w: 30 }, paint: { b: 'water', c: PAINTS[12], w: 46, a: 85, ws: {} }, smudge: { w: 56, a: 70 }, shape: { c: INK[6], w: 5, kind: 'line' }, erase: { w: 16, mode: 'precise' }, tape: { c: '#ee9fb6', w: 46, pat: 'stripes' }, text: { c: INK[0], size: 34, font: 'Nunito' } })) S[k] = { ...v, ...S[k] };
 const keep = () => localStorage.setItem('tools', JSON.stringify(S));
 
 export let page = null;
@@ -44,7 +45,8 @@ function frame() {
     lg.setTransform(V.s * dpr, 0, 0, V.s * dpr, V.x * dpr, V.y * dpr);
     live.style.mixBlendMode = act?.item && mixes(act.item) && page.meta.paper !== 'Night' ? 'multiply' : '';
     if (turn) { live.style.mixBlendMode = ''; return drawCurl(lg, turn.sheet, turn.under, turn.paper, turn.P, W, H); }
-    if (act?.item) { lg.save(); lg.beginPath(); lg.rect(0, 0, W, H); lg.clip(); D.drawItem(lg, act.item, false); lg.restore(); }
+    if (act?.live) { lg.imageSmoothingQuality = 'high'; lg.drawImage(act.live.canvas, 0, 0, act.live.w, act.live.h); }
+    else if (act?.item) { lg.save(); lg.beginPath(); lg.rect(0, 0, W, H); lg.clip(); D.drawItem(lg, act.item, false); lg.restore(); }
     if (act?.kind === 'erase' && act.at) { lg.strokeStyle = '#6d777c'; lg.lineWidth = 1.5 / V.s; lg.beginPath(); lg.arc(act.at[0], act.at[1], S.erase.w, 0, 7); lg.stroke(); }
     if (act?.kind === 'lasso') { lg.strokeStyle = '#1f6f68'; lg.lineWidth = 2 / V.s; lg.setLineDash([8 / V.s, 6 / V.s]); lg.beginPath(); act.path.forEach(p => lg.lineTo(...p)); lg.stroke(); lg.setLineDash([]); }
     if (sel) drawSel();
@@ -54,7 +56,7 @@ const ident = b => ({ cx: (b[0] + b[2]) / 2, cy: (b[1] + b[3]) / 2, s: 1, rot: 0
 function drawSel() {
   const m = sel.m, b = sel.box; lg.save();
   lg.translate(m.cx + m.dx, m.cy + m.dy); lg.rotate(m.rot); lg.scale(m.s, m.s); lg.translate(-m.cx, -m.cy);
-  for (const it of D.sorted(page)) if (sel.ids.has(it.id)) D.drawItem(lg, it, page.meta.paper === 'Night', () => paint(false));
+  const list = D.sorted(page).filter(i => sel.ids.has(i.id)); if (list.some(i => i.t === 'm')) drawSmudged(lg, page.meta, list, 'clear', () => paint(false)); else for (const it of list) D.drawItem(lg, it, page.meta.paper === 'Night', () => paint(false));
   const k = 1 / V.s / m.s, p = 8 * k; lg.strokeStyle = '#1f6f68'; lg.lineWidth = 2 * k; lg.setLineDash([8 * k, 5 * k]); lg.strokeRect(b[0] - p, b[1] - p, b[2] - b[0] + 2 * p, b[3] - b[1] + 2 * p); lg.setLineDash([]);
   lg.beginPath(); lg.moveTo(m.cx, b[1] - p); lg.lineTo(m.cx, b[1] - p - 26 * k); lg.stroke();
   for (const [x, y] of [[b[2] + p, b[3] + p], [m.cx, b[1] - p - 26 * k]]) { lg.fillStyle = '#fff'; lg.beginPath(); lg.arc(x, y, 9 * k, 0, 7); lg.fill(); lg.stroke(); }
@@ -93,7 +95,7 @@ export async function close() { finish(); await flush(); turn = hold = null; sho
 export const touchMeta = m => { const land = 'land' in m && !!m.land !== !!page.meta.land; finish(); if (land) { const r = D.reshape(page.items, page.meta, m.land, now); page.items = r.items; m = { ...m, fit: r.fit }; undo = []; redo = []; } page.meta = { ...page.meta, ...m, u: now(page.meta.u) }; persist(); if (measure()) fit(); paint(); onChange(); };
 db.bus.addEventListener('remote', e => {
   if (!page) return; const { name, data } = e.detail;
-  if (name[0] === 'a') return paint();
+  if (name[0] === 'a') { forgetSmudges(); return paint(); }
   if (name !== 'p_' + page.id) return;
   for (const id in data.items) { const a = page.items[id], b = data.items[id]; if (batch?.has(id) || editing?.id === id) continue; if (!a || b.u > a.u) page.items[id] = b; }
   if (data.meta.u > page.meta.u) { page.meta = data.meta; if (measure()) fit(); }
@@ -102,8 +104,14 @@ db.bus.addEventListener('remote', e => {
 });
 
 // ---------- selection ----------
+// A smudge goes along with the things it smudged, as long as nothing else was smudged with them.
+function follow(ids) {
+  const got = new Set(ids), all = D.sorted(page), add = []; if (!all.some(i => i.t === 'm')) return ids;
+  for (const m of all) if (m.t === 'm' && !got.has(m.id)) { const b = D.bounds(m), hits = all.filter(i => { if (i.t === 'm' || i.z >= m.z) return false; const q = D.bounds(i); if (q[0] > b[2] || q[2] < b[0] || q[1] > b[3] || q[3] < b[1]) return false; for (let k = 0; k < m.pts.length; k += 6) if (D.hit(i, m.pts[k], m.pts[k + 1], m.w / 2)) return true; return false; }); if (hits.length && hits.every(i => got.has(i.id))) add.push(m.id); }
+  return [...ids, ...add];
+}
 function pick(ids) {
-  drop(); ids = ids.filter(i => page.items[i] && !page.items[i].d); if (!ids.length) return;
+  drop(); ids = ids.filter(i => page.items[i] && !page.items[i].d); if (!ids.some(i => page.items[i].t !== 'm')) return; ids = follow(ids); if (!ids.length) return;
   const bs = ids.map(i => D.bounds(page.items[i])), box = [0, 1].map(k => Math.min(...bs.map(b => b[k]))).concat([2, 3].map(k => Math.max(...bs.map(b => b[k]))));
   sel = { ids: new Set(ids), box, m: ident(box) }; paint(); toolbar();
 }
@@ -117,7 +125,7 @@ const selActs = {
 };
 const inPoly = (x, y, p) => { let r = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) r = !r; return r; };
 function lasso(path) {
-  return D.sorted(page).filter(i => { if (i.t === 's') { let n = 0; for (let k = 0; k < i.pts.length; k += 3) n += inPoly(i.pts[k], i.pts[k + 1], path); return n > i.pts.length / 6; } if (i.t === 'w') return inPoly((i.pts[0] + i.pts[2]) / 2, (i.pts[1] + i.pts[3]) / 2, path); return inPoly(i.x, i.y, path); }).map(i => i.id);
+  return D.sorted(page).filter(i => { if (i.t === 's' || i.t === 'm') { let n = 0; for (let k = 0; k < i.pts.length; k += 3) n += inPoly(i.pts[k], i.pts[k + 1], path); return n > i.pts.length / 6; } if (i.t === 'w') return inPoly((i.pts[0] + i.pts[2]) / 2, (i.pts[1] + i.pts[3]) / 2, path); return inPoly(i.x, i.y, path); }).map(i => i.id);
 }
 
 // ---------- turning pages ----------
@@ -181,10 +189,12 @@ const toPage = e => { const r = stage.getBoundingClientRect(); return [(e.client
 const r1 = v => Math.round(v * 10) / 10;
 const press = e => e.pointerType === 'pen' ? Math.round(Math.min(1, Math.max(.05, e.pressure || .5)) * 100) / 100 : .5;
 
+const startLive = () => liveSmudge(page, D.sorted(page), Math.min(1.5, Math.max(.75, V.s * dpr)));
 function startAct(e) {
-  const [x, y] = toPage(e), t = S.tool, o = S[t]; closeText(true); showArrows(false);
+  const [x, y] = toPage(e), t = e.pointerType === 'touch' && S.finger === 'smudge' && !['select', 'text'].includes(S.tool) ? 'smudge' : S.tool, o = S[t]; closeText(true); showArrows(false);
   act = { id: e.pointerId, t0: performance.now(), touch: e.pointerType === 'touch', x0: x, y0: y, sx: e.clientX, sy: e.clientY };
   if (t === 'pen' || t === 'fine' || t === 'hi') act.item = { t: 's', k: t, c: o.c, w: o.w, pts: [r1(x), r1(y), press(e)] };
+  else if (t === 'smudge') { act.item = { t: 'm', w: o.w, a: o.a / 100, pts: [r1(x), r1(y), .5] }; act.live = startLive(); act.live.run(act.item); }
   else if (t === 'paint') act.item = { t: 's', k: o.b, c: o.c, w: o.w, a: o.a / 100, sd: 1 + Math.random() * 9998 | 0, pts: [r1(x), r1(y), press(e)] };
   else if (t === 'shape') act.item = { t: 's', k: 'shape', c: o.c, w: o.w, pts: [x, y, .5] };
   else if (t === 'tape') act.item = { t: 'w', c: o.c, w: o.w, pat: o.pat, pts: [x, y, x, y] };
@@ -204,8 +214,9 @@ function moveAct(e) {
   if (it?.k === 'shape') it.pts = shape(act.x0, act.y0, x, y);
   else if (it?.t === 'w') { let ty = y, tx = x; if (Math.abs(y - act.y0) < 14) ty = act.y0; else if (Math.abs(x - act.x0) < 14) tx = act.x0; it.pts = [act.x0, act.y0, tx, ty].map(r1); }
   else if (it) {
-    const min = isPaint(it) ? Math.min(3, Math.max(1, it.w * .04)) : .8; let ev = e.getCoalescedEvents?.() || []; if (!ev.length) ev = [e];
+    const min = it.t === 'm' ? 2 : isPaint(it) ? Math.min(3, Math.max(1, it.w * .04)) : .8; let ev = e.getCoalescedEvents?.() || []; if (!ev.length) ev = [e];
     for (const c of ev) { const [a, b] = toPage(c), n = it.pts.length; if (Math.hypot(a - it.pts[n - 3], b - it.pts[n - 2]) > min) it.pts.push(r1(a), r1(b), press(c)); }
+    act.live?.run(it);
     act.item = { ...it }; // new object, so the cached outline is rebuilt
   } else if (act.kind === 'erase') { const [a, b] = act.at, n = Math.ceil(Math.hypot(x - a, y - b) / (S.erase.w * .7)) || 1; for (let i = 1; i <= n; i++) eraseAt(a + (x - a) * i / n, b + (y - b) * i / n); }
   else if (act.kind === 'lasso') act.path.push([x, y]);
@@ -219,15 +230,16 @@ function moveAct(e) {
 }
 function endAct(ok, e) {
   const a = act; act = null; if (!a) return;
-  if (a.kind === 'erase') { if (ok) commit(); else { for (const [id, b] of batch || []) if (b) page.items[id] = b; else delete page.items[id]; batch = null; } return paint(); }
+  if (a.kind === 'erase') { if (ok) { if (a.wipe) { const n = { ...a.wipe, id: uid(), z: newZ() }; put(n.id, n); } commit(); } else { for (const [id, b] of batch || []) if (b) page.items[id] = b; else delete page.items[id]; batch = null; } return paint(); }
   if (sel && ['move', 'size', 'turn'].includes(a.kind)) { if (ok) bake(); else sel.m = ident(sel.box); return paint(false); }
   if (!ok) return paint(false);
   if (a.kind === 'text') { if ((a.far || 0) < 12) textAt(a.x0, a.y0); return; }
-  if (a.kind === 'lasso') { if ((a.far || 0) < 8) { const h = D.sorted(page).reverse().find(i => D.hit(i, a.x0, a.y0, 8 / V.s)); if (h) pick([h.id]); } else pick(lasso(a.path)); return paint(); }
+  if (a.kind === 'lasso') { if ((a.far || 0) < 8) { const h = D.sorted(page).reverse().find(i => i.t !== 'm' && D.hit(i, a.x0, a.y0, 8 / V.s)); if (h) pick([h.id]); } else pick(lasso(a.path)); return paint(); }
   const it = a.item;
+  if (it.t === 'm' && (a.far || 0) < 3) return paint(false);
   if ((it.t === 'w' && Math.hypot(it.pts[2] - it.pts[0], it.pts[3] - it.pts[1]) < 15) || (it.k === 'shape' && it.pts.length < 6)) return paint(false);
   const done = { ...it, id: uid(), z: newZ() }; put(done.id, done); commit();
-  if (!snap && !needBase) { bg.setTransform(V.s * dpr, 0, 0, V.s * dpr, V.x * dpr, V.y * dpr); bg.save(); bg.beginPath(); bg.rect(0, 0, W, H); bg.clip(); D.drawItem(bg, done, page.meta.paper === 'Night'); bg.restore(); paint(false); } else paint();
+  if (!snap && !needBase && done.t !== 'm') { bg.setTransform(V.s * dpr, 0, 0, V.s * dpr, V.x * dpr, V.y * dpr); bg.save(); bg.beginPath(); bg.rect(0, 0, W, H); bg.clip(); D.drawItem(bg, done, page.meta.paper === 'Night'); bg.restore(); paint(false); } else paint();
 }
 function shape(x0, y0, x, y) {
   const o = [], add = (a, b) => o.push(r1(a), r1(b), .5), k = S.shape.kind;
@@ -239,8 +251,11 @@ function shape(x0, y0, x, y) {
 }
 function eraseAt(x, y) {
   act.at = [x, y]; const r = S.erase.w; let hit = false;
+  // On smudged paint the eraser becomes a layer of its own: rubbing out the lines underneath would change the smudge elsewhere.
+  if (S.erase.mode !== 'whole' && !act.wipe && Object.values(page.items).some(i => i.t === 'm' && !i.d && !i.er && D.hit(i, x, y, r))) { act.wipe = { t: 'm', er: 1, w: r * 2, pts: [] }; act.live = startLive(); }
+  if (act.wipe) { act.wipe.pts.push(r1(x), r1(y), .5); act.live.run(act.wipe); return paint(false); }
   for (const it of Object.values(page.items)) {
-    if (it.d || (it.t !== 's' && it.t !== 'w')) continue; const b = D.bounds(it); if (x < b[0] - r || x > b[2] + r || y < b[1] - r || y > b[3] + r) continue;
+    if (it.d || it.er || (it.t !== 's' && it.t !== 'w' && !(it.t === 'm' && S.erase.mode === 'whole'))) continue; const b = D.bounds(it); if (x < b[0] - r || x > b[2] + r || y < b[1] - r || y > b[3] + r) continue;
     if (S.erase.mode === 'whole' || it.t === 'w') { if (S.erase.mode === 'whole' && D.hit(it, x, y, r)) { put(it.id, null); hit = true; } continue; }
     if (isPaint(it)) { if (D.hit(it, x, y, r)) { act.rub ||= new Set(); put(it.id, rubOut(it, x, y, r, act.rub.has(it.id))); act.rub.add(it.id); hit = true; } continue; }
     const bits = D.cut(it, x, y, r); if (!bits) continue; hit = true; put(it.id, null);
@@ -259,7 +274,7 @@ stage.addEventListener('pointerdown', e => {
     // The palm usually lands just before the pen tip: throw that mark away.
     penDown = true; penAt = performance.now(); dropHold(); if (act?.touch) endAct(false); if (pinch) { pinch = null; endGesture(); }
     for (const id of touches.keys()) ignored.add(id); touches.clear();
-    if (!localStorage.getItem('penHint')) { localStorage.setItem('penHint', 1); toast('Pen found. Want fingers to move the page instead of drawing?', 'Yes', () => { S.finger = 'move'; keep(); toolbar(); }, 9000); }
+    if (S.finger === 'draw' && !localStorage.getItem('penHint')) { localStorage.setItem('penHint', 1); toast('Pen found. Want fingers to move the page instead of drawing?', 'Yes', () => { S.finger = 'move'; keep(); toolbar(); }, 9000); }
     try { stage.setPointerCapture(e.pointerId); } catch {} if (act) endAct(true); return startAct(e);
   }
   if (e.pointerType === 'mouse') { if (e.button || act || hold) return; try { stage.setPointerCapture(e.pointerId); } catch {} const z = solo() ? 0 : corner(e); return z ? startHold(e, z) : startAct(e); }
@@ -268,9 +283,9 @@ stage.addEventListener('pointerdown', e => {
   if (touches.size === 1) {
     const z = solo() ? 0 : corner(e), palm = penAt && Math.max(e.width, e.height) > 42;
     if (z && palm) { touches.delete(e.pointerId); return ignored.add(e.pointerId); }
-    if (z || (!solo() && S.finger === 'move' && S.tool !== 'text' && S.tool !== 'select')) return startHold(e, z);
+    if (z || (!solo() && S.finger === 'move' && !['text', 'select', 'smudge'].includes(S.tool))) return startHold(e, z);
   } else dropHold();
-  if (touches.size === 1 && S.finger === 'draw') return startAct(e);
+  if (touches.size === 1 && (S.finger !== 'move' || S.tool === 'smudge')) return startAct(e);
   if (touches.size === 1 && (S.tool === 'text' || S.tool === 'select')) return startAct(e);
   if (touches.size === 2 && act?.touch) { if (performance.now() - act.t0 > 400 && act.far > 20) { touches.delete(e.pointerId); return ignored.add(e.pointerId); } endAct(false); }
   if (touches.size <= 2) { startGesture(); pinch = pinchFrom(); }
@@ -351,11 +366,11 @@ function fontSheet(choose, cur) {
   const draw = () => rows.replaceChildren(...fonts.list().map(f => { const b = btn(f.name, () => { d.close(); choose(f.family); }, { on: f.family === cur }); b.style.cssText = `font:24px "${f.family}",Nunito;flex:1`; return el('div', { class: 'row' }, b, f.id && btn('Remove', async () => { await fonts.hide(f.family); if (cur === f.family) { cur = 'Nunito'; choose(cur); } draw(); toast('Removed from the list. Pages that use it keep it.'); }, { class: 'danger' })); }));
   const d = sheet('Fonts', err, rows, el('footer', {}, inp, btn('Add a font', () => inp.click(), { class: 'primary' })), el('p', { class: 'hint' }, 'Pick a .ttf or .otf file. Added fonts sync to your other devices through Google Drive.')); draw();
 }
-db.bus.addEventListener('fonts', () => { if (page) { paint(); if (S.tool === 'text' && !sel) toolbar(); } });
+db.bus.addEventListener('fonts', () => { forgetSmudges(); if (page) { paint(); if (S.tool === 'text' && !sel) toolbar(); } });
 
 // ---------- toolbar ----------
 const file = el('input', { type: 'file', accept: 'image/*', hidden: true, onchange: () => { if (file.files[0]) addPhoto(file.files[0]); file.value = ''; } }); document.body.append(file);
-const TOOLS = [['pen', 'Pen'], ['fine', 'Fine liner'], ['hi', 'Highlighter'], ['paint', 'Paint'], ['erase', 'Eraser'], ['select', 'Select and move'], ['text', 'Text'], ['shape', 'Shapes'], ['tape', 'Washi tape'], ['sticker', 'Stickers'], ['photo', 'Photo']];
+const TOOLS = [['pen', 'Pen'], ['fine', 'Fine liner'], ['hi', 'Highlighter'], ['paint', 'Paint'], ['smudge', 'Smudge'], ['erase', 'Eraser'], ['select', 'Select and move'], ['text', 'Text'], ['shape', 'Shapes'], ['tape', 'Washi tape'], ['sticker', 'Stickers'], ['photo', 'Photo']];
 const seg = (o, k, opts, after) => el('div', { class: 'seg' }, opts.map(([v, l]) => btn(l, () => { o[k] = v; keep(); after?.(); toolbar(); }, { on: o[k] === v })));
 export function toolbar() {
   const t = S.tool, o = S[t], bar = document.querySelector('#opts'), kids = [];
@@ -365,6 +380,7 @@ export function toolbar() {
   if (sel) { const one = sel.ids.size === 1 && page.items[[...sel.ids][0]]; if (one?.t === 't') kids.push(btn('Edit text', () => { drop(); S.tool = 'text'; editText(one); }, { class: 'act' })); for (const k in selActs) kids.push(btn(k, selActs[k], { class: 'act' })); }
   else if (t === 'select') kids.push(el('span', { class: 'hint' }, 'Tap something, or circle a few things, to move them.'));
   else if (t === 'erase') { kids.push(seg(o, 'mode', [['precise', 'Just here'], ['whole', 'Whole line']])); slider('w', 6, 60, 'Eraser size'); }
+  else if (t === 'smudge') { kids.push(el('span', { class: 'hint' }, 'Size')); slider('w', 10, 200, 'Smudge size'); kids.push(el('span', { class: 'hint' }, 'Strength')); slider('a', 10, 100, 'Smudge strength'); kids.push(btn('Finger always smudges', () => { S.finger = S.finger === 'smudge' ? 'draw' : 'smudge'; keep(); toolbar(); }, { on: S.finger === 'smudge' })); }
   else if (t === 'paint') {
     kids.push(btn('Brush: ' + BRUSHES[o.b][0], brushSheet), el('span', { class: 'hint' }, 'Size')); slider('w', 4, 180, 'Brush size'); kids.push(el('span', { class: 'hint' }, 'Strength')); slider('a', 10, 100, 'Paint strength');
     kids.push(swatches(PAINTS, o.c, (c, choosing) => upd('c', c, choosing), true));

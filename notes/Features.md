@@ -2,6 +2,7 @@
 - Journals with 8 cover patterns in any color, or a cover she draws herself with all the page tools
 - Pressure-sensitive pen, fine liner, highlighter, two kinds of eraser
 - Paint box with 22 brushes: watercolors, gouache, acrylic, oil, ink, spray, chalks and more. Watercolors mix where they overlap
+- Smudge tool for anything on the page, with a setting where the pencil draws and a finger always smudges
 - Watercolor paper, canvas paper and a ready-made paint book
 - Shapes, washi tape, typed text in 5 fonts, photos, 39 picture stickers and 18 label stickers
 - Her own fonts: T tool, **Font**, **Add a font**

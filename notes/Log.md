@@ -13,3 +13,4 @@
 - Added the paint box, watercolor and canvas paper, and the paint book. A journal can now have no name.
 - Added landscape journals and pages. Every layout has its own landscape version.
 - White and very pale paint now shows on colored covers and pages with every brush.
+- Added the smudge tool. It works on ink, paint, stickers, photos and text, and leaves printed lines alone.

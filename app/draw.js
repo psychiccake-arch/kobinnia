@@ -2,6 +2,7 @@
 import { size, drawTemplate, isDark } from './templates.js';
 import { stickerBitmap } from './stickers.js';
 import { get } from './store.js';
+import { drawSmudged } from './smudge.js';
 import { quad, isPaint, mixes, drawPaint } from './paint.js';
 
 const paths = new WeakMap(), pics = new Map();
@@ -98,9 +99,9 @@ export function drawItem(g, it, dark, redraw) {
 export const sorted = page => Object.values(page.items).filter(i => !i.d).sort((a, b) => a.z - b.z || (a.id < b.id ? -1 : 1));
 export function drawPage(g, page, skip, redraw) {
   g.save(); g.beginPath(); g.rect(0, 0, ...size(page.meta)); g.clip();
-  drawTemplate(g, page.meta, redraw);
-  const dark = isDark(page.meta.paper);
-  for (const it of sorted(page)) if (!skip?.has(it.id)) drawItem(g, it, dark, redraw);
+  const list = sorted(page).filter(it => !skip?.has(it.id)), dark = isDark(page.meta.paper);
+  if (list.some(i => i.t === 'm')) drawSmudged(g, page.meta, list, 'page', redraw);
+  else { drawTemplate(g, page.meta, redraw); for (const it of list) drawItem(g, it, dark, redraw); }
   g.restore();
 }
 export function thumb(canvas, page, width) {
@@ -112,14 +113,14 @@ export function thumb(canvas, page, width) {
 // Geometry shared by select and erase.
 export function bounds(it) {
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; const add = (x, y, r) => { x0 = Math.min(x0, x - r); y0 = Math.min(y0, y - r); x1 = Math.max(x1, x + r); y1 = Math.max(y1, y + r); };
-  if (it.t === 's') for (let i = 0; i < it.pts.length; i += 3) add(it.pts[i], it.pts[i + 1], it.w / 2);
+  if (it.t === 's' || it.t === 'm') for (let i = 0; i < it.pts.length; i += 3) add(it.pts[i], it.pts[i + 1], it.w / 2);
   else if (it.t === 'w') { add(it.pts[0], it.pts[1], it.w / 2); add(it.pts[2], it.pts[3], it.w / 2); }
   else { const c = Math.abs(Math.cos(it.rot || 0)), s = Math.abs(Math.sin(it.rot || 0)), w = (it.w * c + it.h * s) / 2, h = (it.w * s + it.h * c) / 2; add(it.x - w, it.y - h, 0); add(it.x + w, it.y + h, 0); }
   return [x0, y0, x1, y1];
 }
 const seg = (px, py, ax, ay, bx, by) => { const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(px - ax - t * dx, py - ay - t * dy); };
 export function hit(it, x, y, r) {
-  if (it.t === 's') { const p = it.pts, d = r + it.w / 2; if (p.length === 3) return Math.hypot(p[0] - x, p[1] - y) < d; for (let i = 3; i < p.length; i += 3) if (seg(x, y, p[i - 3], p[i - 2], p[i], p[i + 1]) < d) return true; return false; }
+  if (it.t === 's' || it.t === 'm') { const p = it.pts, d = r + it.w / 2; if (p.length === 3) return Math.hypot(p[0] - x, p[1] - y) < d; for (let i = 3; i < p.length; i += 3) if (seg(x, y, p[i - 3], p[i - 2], p[i], p[i + 1]) < d) return true; return false; }
   if (it.t === 'w') return seg(x, y, ...it.pts) < r + it.w / 2;
   const a = -(it.rot || 0), dx = x - it.x, dy = y - it.y, u = dx * Math.cos(a) - dy * Math.sin(a), v = dx * Math.sin(a) + dy * Math.cos(a);
   return Math.abs(u) < it.w / 2 + r && Math.abs(v) < it.h / 2 + r;
@@ -137,7 +138,7 @@ export function cut(it, x, y, r) {
 // Move/scale/turn any item about a centre point.
 export function transform(it, m) {
   const c = Math.cos(m.rot) * m.s, s = Math.sin(m.rot) * m.s, f = (x, y) => [m.cx + (x - m.cx) * c - (y - m.cy) * s + m.dx, m.cy + (x - m.cx) * s + (y - m.cy) * c + m.dy], o = { ...it }, r2 = v => Math.round(v * 100) / 100;
-  if (it.t === 's' || it.t === 'w') { const k = it.t === 's' ? 3 : 2; o.pts = it.pts.slice(); for (let i = 0; i < o.pts.length; i += k) { const q = f(o.pts[i], o.pts[i + 1]); o.pts[i] = r2(q[0]); o.pts[i + 1] = r2(q[1]); } o.w = it.w * m.s; if (it.e) o.e = it.e.map(([r, ...q]) => { const n = [r * m.s]; for (let i = 0; i < q.length; i += 2) n.push(...f(q[i], q[i + 1]).map(r2)); return n; }); }
+  if (it.t === 's' || it.t === 'w' || it.t === 'm') { const k = it.t === 'w' ? 2 : 3; o.pts = it.pts.slice(); for (let i = 0; i < o.pts.length; i += k) { const q = f(o.pts[i], o.pts[i + 1]); o.pts[i] = r2(q[0]); o.pts[i + 1] = r2(q[1]); } o.w = it.w * m.s; if (it.e) o.e = it.e.map(([r, ...q]) => { const n = [r * m.s]; for (let i = 0; i < q.length; i += 2) n.push(...f(q[i], q[i + 1]).map(r2)); return n; }); }
   else { [o.x, o.y] = f(it.x, it.y); o.w = it.w * m.s; o.h = it.h * m.s; o.rot = (it.rot || 0) + m.rot; if (it.size) o.size = it.size * m.s; }
   return o;
 }
