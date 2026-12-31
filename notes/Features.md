@@ -7,6 +7,7 @@
 - Her own fonts: T tool, **Font**, **Add a font**
 - Select, move, resize, turn, duplicate, undo and redo
 - 36 page layouts: calendars, trackers, lists, journaling and plain paper, on 8 paper colors
+- Portrait or landscape, for a whole journal or one page
 - Year planners made in one step, with or without every week
 - Works with no internet, syncs when it is back
 - Pages curl like a book: drag a bottom corner, or tap a corner to show arrows for a few seconds

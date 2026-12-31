@@ -18,10 +18,10 @@ function tile(cells, lo, hi, seed = 1, w = [.5, .3, .2]) {
   g.putImageData(d, 0, 0); tiles.set(key, c); return c;
 }
 const tooth = (lo, hi, seed) => tile(32, lo, hi, seed, [.14, .36, .5]); // fine paper grain
-export function paper(g, kind) { // watercolor paper and canvas pages
+export function paper(g, kind, W = 1000, H = 1400) { // watercolor paper and canvas pages
   g.save();
-  for (const [c, a] of kind === 'canvas' ? [[tooth(.45, .7, 5), .05]] : [[tooth(.42, .72, 3), .05]]) { g.globalAlpha = a; g.fillStyle = g.createPattern(c, 'repeat'); g.fillRect(0, 0, 1000, 1400); }
-  if (kind === 'canvas') { g.globalAlpha = .1; g.strokeStyle = '#6b6250'; g.lineWidth = 1.3; g.setLineDash([5, 3]); g.beginPath(); for (let i = 0; i < 1400; i += 6) { g.moveTo(i % 12 ? 0 : 4, i); g.lineTo(1000, i); } for (let i = 0; i < 1000; i += 6) { g.moveTo(i, i % 12 ? 0 : 4); g.lineTo(i, 1400); } g.stroke(); }
+  for (const [c, a] of kind === 'canvas' ? [[tooth(.45, .7, 5), .05]] : [[tooth(.42, .72, 3), .05]]) { g.globalAlpha = a; g.fillStyle = g.createPattern(c, 'repeat'); g.fillRect(0, 0, W, H); }
+  if (kind === 'canvas') { g.globalAlpha = .1; g.strokeStyle = '#6b6250'; g.lineWidth = 1.3; g.setLineDash([5, 3]); g.beginPath(); for (let i = 0; i < H; i += 6) { g.moveTo(i % 12 ? 0 : 4, i); g.lineTo(W, i); } for (let i = 0; i < W; i += 6) { g.moveTo(i, i % 12 ? 0 : 4); g.lineTo(i, H); } g.stroke(); }
   g.restore();
 }
 const solidTile = () => tile(4, -2, -1); // lifts evenly
@@ -120,7 +120,7 @@ export const mixes = it => !!BRUSHES[it.k]?.[4]?.mul;
 export const reach = it => it.w * (.75 + (BRUSHES[it.k]?.[4]?.pad || 0)) + 4;
 
 // ---------- layers ----------
-function area(it) { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; const r = reach(it), p = it.pts; for (let i = 0; i < p.length; i += 3) { a = Math.min(a, p[i]); b = Math.min(b, p[i + 1]); c = Math.max(c, p[i]); d = Math.max(d, p[i + 1]); } a = Math.max(-300, a - r); b = Math.max(-300, b - r); return [a, b, Math.max(1, Math.min(1300, c + r) - a), Math.max(1, Math.min(1700, d + r) - b)]; }
+function area(it) { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; const r = reach(it), p = it.pts; for (let i = 0; i < p.length; i += 3) { a = Math.min(a, p[i]); b = Math.min(b, p[i + 1]); c = Math.max(c, p[i]); d = Math.max(d, p[i + 1]); } a = Math.max(-300, a - r); b = Math.max(-300, b - r); return [a, b, Math.max(1, Math.min(1700, c + r) - a), Math.max(1, Math.min(1700, d + r) - b)]; }
 function rubPath(g, e) { g.globalCompositeOperation = 'destination-out'; g.globalAlpha = 1; g.lineCap = g.lineJoin = 'round'; for (const [r, ...q] of e) { g.lineWidth = r * 2; g.beginPath(); g.moveTo(q[0], q[1]); if (q.length < 3) g.lineTo(q[0] + .01, q[1]); for (let i = 2; i < q.length; i += 2) g.lineTo(q[i], q[i + 1]); g.stroke(); } }
 function render(c, it, k, box) {
   c.width = Math.ceil(box[2] * k); c.height = Math.ceil(box[3] * k); const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, -box[0] * k, -box[1] * k);

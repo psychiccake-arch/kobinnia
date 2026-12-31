@@ -1,6 +1,6 @@
 import * as db from './store.js';
 import { now, uid } from './merge.js';
-import { W, H, PAPERS, pageLabel } from './templates.js';
+import { size, PAPERS, pageLabel } from './templates.js';
 import { drawCurl } from './curl.js';
 import * as D from './draw.js';
 import { NAMES, WORD_NAMES, wordOf, ratio, stickerBitmap } from './stickers.js';
@@ -17,6 +17,8 @@ for (const [k, v] of Object.entries({ pen: { c: INK[0], w: 5 }, fine: { c: INK[0
 const keep = () => localStorage.setItem('tools', JSON.stringify(S));
 
 export let page = null;
+let W = 1000, H = 1400; // size of the open page: landscape swaps them
+const measure = () => { const s = size(page.meta), changed = s[0] !== W; [W, H] = s; return changed; };
 let V = { s: 1, x: 0, y: 0 }, dpr = 1, undo = [], redo = [], sel = null, act = null, batch = null, editing = null;
 let needBase = false, needLive = false, raf = 0, cost = 0, snap = null, saveT = 0, unsaved = false, onChange = () => {};
 export const setHooks = f => onChange = f;
@@ -41,7 +43,7 @@ function frame() {
     lg.setTransform(1, 0, 0, 1, 0, 0); lg.clearRect(0, 0, live.width, live.height);
     lg.setTransform(V.s * dpr, 0, 0, V.s * dpr, V.x * dpr, V.y * dpr);
     live.style.mixBlendMode = act?.item && (act.item.k === 'hi' || mixes(act.item)) && page.meta.paper !== 'Night' ? 'multiply' : '';
-    if (turn) { live.style.mixBlendMode = ''; return drawCurl(lg, turn.sheet, turn.under, turn.paper, turn.P); }
+    if (turn) { live.style.mixBlendMode = ''; return drawCurl(lg, turn.sheet, turn.under, turn.paper, turn.P, W, H); }
     if (act?.item) { lg.save(); lg.beginPath(); lg.rect(0, 0, W, H); lg.clip(); D.drawItem(lg, act.item, false); lg.restore(); }
     if (act?.kind === 'erase' && act.at) { lg.strokeStyle = '#6d777c'; lg.lineWidth = 1.5 / V.s; lg.beginPath(); lg.arc(act.at[0], act.at[1], S.erase.w, 0, 7); lg.stroke(); }
     if (act?.kind === 'lasso') { lg.strokeStyle = '#1f6f68'; lg.lineWidth = 2 / V.s; lg.setLineDash([8 / V.s, 6 / V.s]); lg.beginPath(); act.path.forEach(p => lg.lineTo(...p)); lg.stroke(); lg.setLineDash([]); }
@@ -86,15 +88,15 @@ export async function flush() {
 }
 const newZ = () => Math.max(0, ...Object.values(page.items).map(i => i.z || 0)) + 1;
 function finish() { closeText(); if (act) endAct(true); drop(); }
-export async function open(p) { if (page) { finish(); await flush(); } turn = hold = null; page = p; undo = []; redo = []; sel = act = batch = null; resize(); toolbar(); onChange(); }
+export async function open(p) { if (page) { finish(); await flush(); } turn = hold = null; page = p; measure(); undo = []; redo = []; sel = act = batch = null; toolbar(); resize(); onChange(); }
 export async function close() { finish(); await flush(); turn = hold = null; showArrows(false); page = null; }
-export const touchMeta = m => { page.meta = { ...page.meta, ...m, u: now(page.meta.u) }; persist(); paint(); onChange(); };
+export const touchMeta = m => { const land = 'land' in m && !!m.land !== !!page.meta.land; finish(); if (land) { const r = D.reshape(page.items, page.meta, m.land, now); page.items = r.items; m = { ...m, fit: r.fit }; undo = []; redo = []; } page.meta = { ...page.meta, ...m, u: now(page.meta.u) }; persist(); if (measure()) fit(); paint(); onChange(); };
 db.bus.addEventListener('remote', e => {
   if (!page) return; const { name, data } = e.detail;
   if (name[0] === 'a') return paint();
   if (name !== 'p_' + page.id) return;
   for (const id in data.items) { const a = page.items[id], b = data.items[id]; if (batch?.has(id) || editing?.id === id) continue; if (!a || b.u > a.u) page.items[id] = b; }
-  if (data.meta.u > page.meta.u) page.meta = data.meta;
+  if (data.meta.u > page.meta.u) { page.meta = data.meta; if (measure()) fit(); }
   if (sel) { for (const id of sel.ids) if (!page.items[id] || page.items[id].d) sel.ids.delete(id); if (!sel.ids.size) drop(); }
   paint(); onChange();
 });
@@ -129,7 +131,8 @@ function showArrows(on) {
 }
 function bitmap(p) {
   const c = document.createElement('canvas'), k = V.s * dpr; c.width = Math.ceil(W * k); c.height = Math.ceil(H * k); const g = c.getContext('2d');
-  const go = () => { g.setTransform(k, 0, 0, k, 0, 0); D.drawPage(g, p, null, () => { go(); if (turn) paint(false); }); }; go(); return c;
+  const [w, h] = size(p.meta), z = Math.min(W / w, H / h); // a page of the other shape is shown small until the turn ends
+  const go = () => { g.setTransform(k, 0, 0, k, 0, 0); g.fillStyle = '#dfe9e6'; g.fillRect(0, 0, W, H); g.translate((W - w * z) / 2, (H - h * z) / 2); g.scale(z, z); D.drawPage(g, p, null, () => { go(); if (turn) paint(false); }); }; go(); return c;
 }
 function startTurn(dir) {
   const other = turner.peek(dir); if (!other) return false;

@@ -1,7 +1,9 @@
 // Original page layouts, drawn in code. Page size is 1000 x 1400 units.
 import { drawCover } from './covers.js';
 import { paper } from './paint.js';
+import { landscape } from './landscape.js';
 export const W = 1000, H = 1400;
+export const size = meta => meta.land ? [H, W] : [W, H];
 export const PAPERS = { White: '#ffffff', Ivory: '#fbf7ec', Blush: '#fceff0', Mint: '#edf6f0', Sky: '#edf4fb', Lilac: '#f3effa', Kraft: '#e3d1b4', Night: '#23283a' };
 export const ACCENTS = ['#d9694f', '#d58a1f', '#4d8f6b', '#3b82a0', '#7a67b8', '#c2578a', '#5b6470'];
 export const isDark = p => p === 'Night';
@@ -20,7 +22,7 @@ function kit(g, o) {
     ln(x1, y1, x2, y2, w = 1.4, col = c.line) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); },
     box(x, y, w, h, r = 10, fill) { g.beginPath(); g.roundRect(x, y, w, h, r); if (fill) { g.fillStyle = fill; g.fill(); } else { g.strokeStyle = c.line; g.lineWidth = 1.6; g.stroke(); } },
     tint(x, y, w, h, r = 10, a = dark ? .3 : .16) { g.save(); g.globalAlpha = a; c.box(x, y, w, h, r, c.accent); g.restore(); },
-    title(s, sub) { c.text(s, 60, 112, 54, { f: HEAD }); if (sub) c.text(sub, 940, 108, 24, { al: 'right', c: c.mute }); c.ln(60, 138, 940, 138, 3, c.accent); },
+    title(s, sub) { c.text(s, 60, 112, 54, { f: HEAD }); const R = (o.land ? H : W) - 60; if (sub) c.text(sub, R, 108, 24, { al: 'right', c: c.mute }); c.ln(60, 138, R, 138, 3, c.accent); },
     rules(x, y, w, h, gap = 40) { for (let v = y + gap; v <= y + h + .1; v += gap) c.ln(x, v, x + w, v, 1.2); },
     checks(x, y, w, h, gap = 44) { for (let v = y + gap; v <= y + h + .1; v += gap) { c.box(x, v - 26, 20, 20, 5); c.ln(x + 32, v, x + w, v, 1.2); } },
     sec(name, x, y, w, h, kind, gap) {
@@ -128,13 +130,14 @@ export const TEMPLATES = {
   recipe: ['Recipe', 'Journaling', c => { c.title('Recipe'); c.text('Serves', 60, 185, 21, { c: c.mute }); c.ln(130, 188, 300, 188); c.text('Time', 340, 185, 21, { c: c.mute }); c.ln(395, 188, 560, 188); c.sec('Ingredients', 50, 215, 330, 760, 'checks'); c.sec('Steps', 405, 215, 545, 760, 'rules'); c.sec('Photo', 50, 1000, 435, 340, 'box'); c.sec('Notes for next time', 515, 1000, 435, 340, 'rules'); }],
   project: ['Project', 'Journaling', c => { c.title('Project'); c.sec('The idea', 50, 165, 900, 230, 'rules'); c.sec('Tasks', 50, 420, 435, 560, 'checks'); c.sec('Sketches', 515, 420, 435, 560, 'box'); c.sec('Supplies', 50, 1005, 435, 335, 'checks'); c.sec('Notes', 515, 1005, 435, 335, 'rules'); }]
 };
+const WIDE = landscape({ MONTHS, DAYS, HEAD, dim, weekDays, range, mini, month });
 export const GROUPS = ['Calendars', 'Trackers', 'Lists', 'Journaling', 'Paper'];
 
 export function drawTemplate(g, meta, redraw) {
-  if (meta.tpl === 'cover') { g.save(); drawCover(g, meta.opt, redraw); return g.restore(); }
-  g.fillStyle = PAPERS[meta.paper] || '#fff'; g.fillRect(0, 0, W, H);
-  const t = TEMPLATES[meta.tpl], n = new Date(), o = { y: n.getFullYear(), m: n.getMonth(), d: n.getDate(), ...meta.opt, paper: meta.paper, accent: meta.accent };
-  if (t) { g.save(); t[2](kit(g, o)); g.restore(); }
+  if (meta.tpl === 'cover') { g.save(); drawCover(g, meta.opt, redraw, meta.land); return g.restore(); }
+  g.fillStyle = PAPERS[meta.paper] || '#fff'; g.fillRect(0, 0, ...size(meta));
+  const t = TEMPLATES[meta.tpl], n = new Date(), o = { y: n.getFullYear(), m: n.getMonth(), d: n.getDate(), ...meta.opt, paper: meta.paper, accent: meta.accent, land: meta.land };
+  if (t) { g.save(); (meta.land ? WIDE[meta.tpl] : t[2])(kit(g, o)); g.restore(); }
 }
 export function pageLabel(meta) {
   if (meta.tpl === 'cover') return 'Cover';

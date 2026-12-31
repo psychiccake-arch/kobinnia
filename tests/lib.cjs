@@ -28,7 +28,7 @@ async function start() {
 }
 const open = async (p, url) => { await p.goto(url + '/'); await p.waitForSelector('body[data-ready]'); };
 // waitForFunction does not wait for async checks, so poll by hand until the editor really has a page.
-async function pageOpen(p) { for (let i = 0; i < 160; i++) { if (await p.evaluate(async () => document.body.dataset.view === 'ed' && !!(await import('./editor.js')).page)) return; await p.waitForTimeout(50); } throw Error('no page opened'); }
+async function pageOpen(p) { for (let i = 0; i < 160; i++) { if (await p.evaluate(async () => document.body.dataset.view === 'ed' && !!(await import('./editor.js')).page)) return p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); await p.waitForTimeout(50); } throw Error('no page opened'); }
 async function journal(p, name = 'Trip', kit) { await p.click('.cover.new'); await p.fill('[aria-label="Journal name"]', name); if (kit) await p.selectOption('.form select', kit); await p.click('text=Create journal'); await p.waitForSelector('body[data-view=ed]'); await pageOpen(p); await p.waitForTimeout(150); }
 // Sends pointer events in page coordinates (0-1000 x 0-1400).
 const ptr = (p, evs) => p.evaluate(async evs => {

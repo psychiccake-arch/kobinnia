@@ -1,7 +1,6 @@
 // Draws a sheet of paper being turned. `P` is where the sheet's bottom-right corner has been pulled to:
 // (W, H) is lying flat, (-W, H) is fully turned over the spine on the left.
-import { W, H } from './templates.js';
-export function drawCurl(g, sheet, under, paper, P) {
+export function drawCurl(g, sheet, under, paper, P, W = 1000, H = 1400) {
   let [px, py] = P; const D = Math.hypot(W, H);
   const d = Math.hypot(px, py - H); if (d > W) { px *= W / d; py = H + (py - H) * W / d; } // paper can't stretch or tear off the spine
   const e = Math.hypot(px, py); if (e > D) { px *= D / e; py *= D / e; }

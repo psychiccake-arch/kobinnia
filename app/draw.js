@@ -1,5 +1,5 @@
 // Turns page items into pixels.
-import { W, H, drawTemplate, isDark } from './templates.js';
+import { size, drawTemplate, isDark } from './templates.js';
 import { stickerBitmap } from './stickers.js';
 import { get } from './store.js';
 import { quad, isPaint, drawPaint } from './paint.js';
@@ -97,13 +97,14 @@ export function drawItem(g, it, dark, redraw) {
 }
 export const sorted = page => Object.values(page.items).filter(i => !i.d).sort((a, b) => a.z - b.z || (a.id < b.id ? -1 : 1));
 export function drawPage(g, page, skip, redraw) {
-  g.save(); g.beginPath(); g.rect(0, 0, W, H); g.clip();
+  g.save(); g.beginPath(); g.rect(0, 0, ...size(page.meta)); g.clip();
   drawTemplate(g, page.meta, redraw);
   const dark = isDark(page.meta.paper);
   for (const it of sorted(page)) if (!skip?.has(it.id)) drawItem(g, it, dark, redraw);
   g.restore();
 }
 export function thumb(canvas, page, width) {
+  const [W, H] = size(page.meta); canvas.style.aspectRatio = W + '/' + H;
   const s = width * Math.min(2, devicePixelRatio || 1) / W; canvas.width = W * s; canvas.height = H * s;
   const paint = () => { const g = canvas.getContext('2d'); g.setTransform(s, 0, 0, s, 0, 0); drawPage(g, page, null, () => requestAnimationFrame(paint)); }; paint();
 }
@@ -139,4 +140,13 @@ export function transform(it, m) {
   if (it.t === 's' || it.t === 'w') { const k = it.t === 's' ? 3 : 2; o.pts = it.pts.slice(); for (let i = 0; i < o.pts.length; i += k) { const q = f(o.pts[i], o.pts[i + 1]); o.pts[i] = r2(q[0]); o.pts[i + 1] = r2(q[1]); } o.w = it.w * m.s; if (it.e) o.e = it.e.map(([r, ...q]) => { const n = [r * m.s]; for (let i = 0; i < q.length; i += 2) n.push(...f(q[i], q[i + 1]).map(r2)); return n; }); }
   else { [o.x, o.y] = f(it.x, it.y); o.w = it.w * m.s; o.h = it.h * m.s; o.rot = (it.rot || 0) + m.rot; if (it.size) o.size = it.size * m.s; }
   return o;
+}
+
+// Fit everything on a page to the other shape. A page shrunk this way grows back if it is switched again.
+export function reshape(items, meta, land, now) {
+  const from = size(meta), to = size({ land }), list = Object.values(items).filter(i => !i.d); if (!list.length) return { items, fit: 0 };
+  const map = s => ({ cx: 0, cy: 0, s, rot: 0, dx: (to[0] - from[0] * s) / 2, dy: (to[1] - from[1] * s) / 2 }), big = map(1.4);
+  const grow = meta.fit && list.every(i => { const b = bounds(transform(i, big)); return b[0] > -20 && b[1] > -20 && b[2] < to[0] + 20 && b[3] < to[1] + 20; }), m = grow ? big : map(1 / 1.4), out = { ...items };
+  for (const i of list) out[i.id] = { ...transform(i, m), u: now(i.u || 0) };
+  return { items: out, fit: grow ? 0 : 1 };
 }
