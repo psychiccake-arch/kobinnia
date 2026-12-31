@@ -23,3 +23,4 @@
 - Added a Share screen with Instagram post, square and story sizes.
 - Fixed hold-to-straighten for real hands, and the app now keeps offering a missed update.
 - Holding still now tidies circles, ovals, boxes, triangles, diamonds, stars and hearts too.
+- Tap a date to open its page, bookmarks, Find, shelves, favorites and Recently deleted.

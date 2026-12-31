@@ -1,6 +1,6 @@
 import * as db from './store.js';
 import { now, uid } from './merge.js';
-import { size, PAPERS, pageLabel } from './templates.js';
+import { size, PAPERS, pageLabel, spots } from './templates.js';
 import { drawCurl } from './curl.js';
 import * as D from './draw.js';
 import { STICKER_GROUPS, WORD_NAMES, wordOf, ratio, stickerBitmap } from './stickers.js';
@@ -177,7 +177,10 @@ function corner(e) {
 }
 const solo = () => page.meta.tpl === 'cover'; // a cover has no pages to turn, so its corners are free to draw on
 const atFit = () => V.s <= Math.min((stage.clientWidth - 20) / W, (stage.clientHeight - 20) / H) * 1.03;
-const startHold = (e, zone) => hold = { id: e.pointerId, zone, x: e.clientX, y: e.clientY, lx: e.clientX, lt: performance.now(), v: 0 };
+// A quick finger tap on a date opens the page for it. Titles only count when a finger never draws.
+const dateAt = (e, titles) => { const [x, y] = toPage(e); return spots(page.meta).find(s => (titles || !s.title) && x >= s.box[0] && x < s.box[0] + s.box[2] && y >= s.box[1] && y < s.box[1] + s.box[3]); };
+let inkAt = 0;
+const startHold = (e, zone) => hold = { id: e.pointerId, zone, x: e.clientX, y: e.clientY, lx: e.clientX, lt: performance.now(), t0: performance.now(), v: 0 };
 function moveHold(e) {
   const h = hold, dx = e.clientX - h.x, dy = e.clientY - h.y, t = performance.now();
   if (t > h.lt) { h.v = .6 * h.v + .4 * (e.clientX - h.lx) / (t - h.lt); h.lx = e.clientX; h.lt = t; }
@@ -190,7 +193,7 @@ function moveHold(e) {
   turn.P = [h.dir > 0 ? W + Math.min(0, dx) / V.s : -W + 2 * Math.max(0, dx) / V.s, H + Math.min(0, dy) / V.s * .6]; paint(false);
 }
 function endHold(ok, e) {
-  const h = hold; hold = null; if (!h.dir) { if (ok) { closeText(); showArrows(!arrows.classList.contains('on')); } return; }
+  const h = hold; hold = null; if (!h.dir) { const to = ok && !h.zone && performance.now() - h.t0 < 350 && dateAt(e, true); if (to) return turner.jump(to); if (ok) { closeText(); showArrows(!arrows.classList.contains('on')); } return; }
   const far = -h.dir * (e.clientX - h.x) / (W * V.s), v = performance.now() - h.lt > 120 ? 0 : -h.dir * h.v; endTurn(ok && (far > .3 && v > -.3 || far > .06 && v > .45));
 }
 function dropHold() { if (hold?.dir) { turn = null; paint(); } hold = null; }
@@ -292,6 +295,9 @@ function endAct(ok, e) {
   if (a.kind === 'text') { if ((a.far || 0) < 12) textAt(a.x0, a.y0); return; }
   if (a.kind === 'lasso') { if ((a.far || 0) < 8) { const h = D.sorted(page).reverse().find(i => i.t !== 'm' && D.hit(i, a.x0, a.y0, 8 / V.s)); if (h) pick([h.id]); } else pick(lasso(a.path)); return paint(); }
   const it = a.item;
+  if (a.touch && e && !stencil && (it.t === 'm' || (it.t === 's' && it.k !== 'shape' && !isPaint(it) && !(it.k in RIBBONS)))) {
+    const t = performance.now(), writing = t - inkAt < 1500, to = !writing && (a.far || 0) < 8 && t - a.t0 < 300 && dateAt(e); if (to) { paint(false); return turner.jump(to); } inkAt = t;
+  }
   if (it.t === 'p') { if ((a.far || 0) < 12) Object.assign(it, { x: a.x0, y: a.y0, w: 300, h: 220 }); else if (Math.min(it.w, it.h) < (it.flap ? 60 : 14)) return paint(false); }
   if (it.t === 'm' && (a.far || 0) < 3) return paint(false);
   if ((it.t === 'w' && Math.hypot(it.pts[2] - it.pts[0], it.pts[3] - it.pts[1]) < 15) || (it.k === 'shape' && it.pts.length < 6)) return paint(false);

@@ -8,6 +8,7 @@ import { el, btn, icon, sheet, toast, swatches } from './ui.js';
 import * as ed from './editor.js';
 import * as fonts from './fonts.js';
 import { tour, seen } from './tour.js';
+import { lazyThumbs, search, bin, pageFor, slotFor, dateName } from './find.js';
 
 const $ = s => document.querySelector(s), today = () => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth(), d: d.getDate() }; };
 let journal = null, list = [], at = 0;
@@ -20,12 +21,14 @@ async function library() {
   const js = (await db.journals()).sort((a, b) => a.made - b.made);
   const arts = new Map(await Promise.all(js.filter(j => j.art).map(async j => [j.id, await db.get(coverName(j.id))])));
   const face = j => { const p = arts.get(j.id); if (!p) return j.title ? el('span', {}, j.title) : ''; const c = el('canvas'); thumb(c, p, 260); return c; };
-  $('#shelf').replaceChildren(...js.map(j => el('article', {}, el('button', { type: 'button', class: 'cover' + (j.land ? ' land' : ''), style: `background-image:${cover(j.color, j.pat, j.land)}`, onclick: () => openJournal(j), 'aria-label': 'Open ' + called(j) }, face(j)), btn('Edit ' + called(j), () => editJournal(j), { icon: 'more', class: 'flat' }))),
+  const book = j => el('article', {}, el('button', { type: 'button', class: 'cover' + (j.land ? ' land' : ''), style: `background-image:${cover(j.color, j.pat, j.land)}`, onclick: () => openJournal(j), 'aria-label': 'Open ' + called(j) }, face(j)), j.fav && el('span', { class: 'fav', title: 'Favorite' }, icon('star')), btn('Edit ' + called(j), () => editJournal(j), { icon: 'more', class: 'flat' }));
+  const names = [...new Set(js.map(j => j.shelf).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), first = l => [...l.filter(j => j.fav), ...l.filter(j => !j.fav)], loose = js.filter(j => !j.shelf);
+  $('#shelf').replaceChildren(...names.flatMap(n => [el('h2', {}, n), ...first(js.filter(j => j.shelf === n)).map(book)]), ...(names.length ? [el('h2', {}, 'Other journals')] : []), ...first(loose).map(book),
     el('article', {}, el('button', { type: 'button', class: 'cover new', onclick: () => editJournal() }, icon('plus'), 'New journal')));
 }
 async function editJournal(j) {
   const drawn = j && await db.get(coverName(j.id));
-  const f = { title: j?.title || '', color: j?.color || COLORS[Math.random() * COLORS.length | 0], pat: j?.pat || 'leaves', land: !!j?.land, art: !!j?.art, plate: j?.plate !== false, kit: 'lined', year: today().m > 9 ? today().y + 1 : today().y };
+  const f = { title: j?.title || '', color: j?.color || COLORS[Math.random() * COLORS.length | 0], pat: j?.pat || 'leaves', land: !!j?.land, art: !!j?.art, plate: j?.plate !== false, shelf: j?.shelf || '', fav: !!j?.fav, kit: 'lined', year: today().m > 9 ? today().y + 1 : today().y };
   const name = el('input', { type: 'text', value: f.title, placeholder: 'Name (optional)', maxLength: 60, 'aria-label': 'Journal name', oninput: () => { f.title = name.value; draw(); } });
   const prev = el('div', { class: 'cover small' }, el('span')), cols = el('div'), pats = el('div', { class: 'seg wrap' }), kind = el('div', { class: 'seg wrap' }), own = el('div'), way = el('div', { class: 'seg wrap' }), go = btn('', () => save(f.art && !drawn), { class: 'primary' }), redo = btn('Edit drawing', () => save(true));
   const art = () => drawn && !!drawn.meta.land !== f.land ? reshape(drawn.items, drawn.meta, f.land, now) : { items: drawn?.items || {}, fit: drawn?.meta.fit || 0 };
@@ -43,11 +46,13 @@ async function editJournal(j) {
   };
   const kit = el('select', { onchange: e => f.kit = e.target.value }, [['lined', 'Lined notebook'], ['dots', 'Dot grid notebook'], ['blank', 'Blank notebook'], ['paint', 'Paint book: watercolor paper'], ['planner', 'Year planner: year + 12 months'], ['weeks', 'Full planner: year, months + every week']].map(([v, l]) => el('option', { value: v }, l)));
   const year = el('input', { type: 'number', value: f.year, min: 1950, max: 2200, oninput: e => f.year = +e.target.value });
-  const d = sheet(j ? 'Edit journal' : 'New journal', el('div', { class: 'two' }, prev, el('div', { class: 'form' }, name, way, kind, own, cols, pats, !j && el('label', {}, 'Start with', kit), !j && el('label', {}, 'Planner year', year))),
+  const others = [...new Set((await db.journals()).map(x => x.shelf).filter(Boolean))].sort(), shelf = el('input', { type: 'text', value: f.shelf, maxLength: 30, placeholder: 'None', list: 'shelves', oninput: () => f.shelf = shelf.value });
+  const place = [el('label', {}, 'Shelf', shelf), el('datalist', { id: 'shelves' }, others.map(o => el('option', { value: o }))), el('label', { class: 'chk' }, el('input', { type: 'checkbox', checked: f.fav, onchange: e => f.fav = e.target.checked }), 'Favorite: keep it first')];
+  const d = sheet(j ? 'Edit journal' : 'New journal', el('div', { class: 'two' }, prev, el('div', { class: 'form' }, name, way, kind, own, cols, pats, ...place, !j && el('label', {}, 'Start with', kit), !j && el('label', {}, 'Planner year', year))),
     el('footer', {}, j && btn('Delete journal', async () => { d.close(); await db.save('j_' + j.id, { ...j, del: true, u: now(j.u) }); library(); toast(`Deleted ${j.title ? `"${j.title}"` : 'the journal'}`, 'Undo', async () => { const c = await db.get('j_' + j.id); await db.save('j_' + j.id, { ...c, del: false, u: now(c.u) }); library(); }, 10000); }, { class: 'danger' }),
       redo, go));
   async function save(paint) {
-        const n = { id: j?.id || uid(), made: j?.made || Date.now(), title: f.title.trim(), color: f.color, pat: f.pat, art: f.art, plate: f.plate, land: f.land, u: now(j?.u) };
+        const n = { ...j, shelf: f.shelf.trim(), fav: f.fav, id: j?.id || uid(), made: j?.made || Date.now(), title: f.title.trim(), color: f.color, pat: f.pat, art: f.art, plate: f.plate, land: f.land, u: now(j?.u) };
         const docs = [['j_' + n.id, n]]; if (!j) docs.push(...starter(n.id, f).map(p => ['p_' + p.id, p]));
         if (f.art || drawn) docs.push([coverName(n.id), { id: 'c' + n.id, jid: 'cov-' + n.id, meta: { ...look(), fit: art().fit, u: now(drawn?.meta.u) }, items: art().items }]);
         if (j && f.land !== !!j.land) for (const p of await db.pages(j.id)) if (!!p.meta.land !== f.land && !Object.values(p.items).some(i => !i.d)) docs.push(['p_' + p.id, { ...p, meta: { ...p.meta, land: f.land, fit: 0, u: now(p.meta.u) } }]);
@@ -82,17 +87,37 @@ async function openJournal(j) {
   if (!seen() && !document.querySelector('dialog[open]')) tour(ed);
 }
 async function go(i) { at = Math.max(0, Math.min(list.length - 1, i)); localStorage.setItem('at_' + journal.id, list[at].id); await ed.open(list[at]); }
-ed.setTurner({ peek: d => list[at + d], more: () => templates(false), commit: async p => { const i = list.findIndex(x => x.id === p.id); if (journal && i >= 0) await go(i); } });
+ed.setTurner({ jump: goTo, peek: d => list[at + d], more: () => templates(false), commit: async p => { const i = list.findIndex(x => x.id === p.id); if (journal && i >= 0) await go(i); } });
+// Opens the page for a date, or offers to add one.
+async function goTo(t) {
+  if (!journal || journal.cover) return; await ed.flush(); list = await db.pages(journal.id); const from = list.find(p => p.id === ed.page.id), p = pageFor(list, t, from);
+  if (p) { await go(list.indexOf(p)); return toast(pageLabel(p.meta), 'Go back', () => { const i = list.findIndex(x => x.id === from?.id); if (i >= 0) go(i); }, 4000); }
+  toast(`There is no page for ${dateName(t)} yet.`, 'Add one', async () => {
+    const m = from.meta, at = slotFor(list, t), a = at < 0 ? from.meta.order : list[at].meta.order, next = list.find(x => x.meta.order > a), n = make(journal.id, next ? (a + next.meta.order) / 2 : a + 1, t.to, { y: t.y, m: t.m, d: t.d, mon: m.opt?.mon || false }, { land: !!m.land, paper: m.paper, accent: m.accent }); await db.save('p_' + n.id, n); reload(n.id);
+  });
+}
+function askDate() {
+  const n = today(), pad = v => String(v).padStart(2, '0'), box = el('input', { type: 'date', 'aria-label': 'Date', value: `${n.y}-${pad(n.m + 1)}-${pad(n.d)}` }), leave = t => { d.close(); goTo({ to: 'day', ...t }); };
+  const d = sheet('Go to a date', el('div', { class: 'row' }, box, btn('Go', () => { const [y, m, da] = box.value.split('-').map(Number); if (y > 1900) leave({ y, m: m - 1, d: da }); }, { class: 'primary' }), btn('Today', () => leave(n)))); d.classList.add('small');
+}
+// ---------- bookmarks ----------
+const MARKS = ['#f3a6b5', '#f7c59f', '#f2dc8c', '#a9d3b5', '#a4cbe6', '#c5b4e6', '#d8d2c4'];
+function bookmark() {
+  const m = ed.page.meta.mark, f = { c: m?.c || MARKS[list.filter(p => p.meta.mark).length % MARKS.length], n: m?.n || '' }, name = el('input', { type: 'text', class: 'wide', value: f.n, maxLength: 24, placeholder: 'Name (optional)', 'aria-label': 'Bookmark name', oninput: () => f.n = name.value }), cols = el('div'), draw = () => cols.replaceChildren(swatches(MARKS, f.c, c => { f.c = c; draw(); })); draw();
+  const d = sheet('Bookmark', name, cols, el('footer', {}, m && btn('Remove bookmark', () => { d.close(); ed.touchMeta({ mark: null }); }, { class: 'danger' }), btn('Save bookmark', () => { d.close(); ed.touchMeta({ mark: { c: f.c, n: f.n.trim() } }); }, { class: 'primary' }))); d.classList.add('small');
+}
+const marks = el('div', { id: 'marks' }); $('#stage').append(marks);
+function showMarks() { const l = journal && !journal.cover ? list.map(p => p.id === ed.page?.id ? ed.page : p).filter(p => p.meta.mark) : []; marks.replaceChildren(...l.map(p => el('button', { type: 'button', style: `--c:${p.meta.mark.c}`, 'aria-current': p.id === ed.page?.id ? 'page' : null, 'aria-label': 'Bookmark: ' + (p.meta.mark.n || pageLabel(p.meta)), onclick: () => go(list.findIndex(x => x.id === p.id)) }, p.meta.mark.n))); }
 const reload = async id => { await ed.flush(); list = await db.pages(journal.id); if (!list.length) return openJournal(journal); const i = list.findIndex(p => p.id === id); await go(i < 0 ? at : i); };
 ed.setHooks(() => {
-  if (!ed.page) return; const c = ed.can(); $('#undo').disabled = !c.undo; $('#redo').disabled = !c.redo; $('#prev').disabled = at < 1; $('#next').disabled = at >= list.length - 1;
+  if (!ed.page) return; showMarks(); const c = ed.can(); $('#undo').disabled = !c.undo; $('#redo').disabled = !c.redo; $('#prev').disabled = at < 1; $('#next').disabled = at >= list.length - 1;
   $('#where').replaceChildren(el('b', {}, pageLabel(ed.page.meta)), el('small', {}, journal.cover ? journal.title : `${at + 1} of ${list.length}`));
 });
 async function overview() {
   if (journal.cover) return;
-  await ed.flush(); list = await db.pages(journal.id); const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); thumb(e.target, list[e.target.dataset.i], 150); } }), { rootMargin: '300px' });
-  const d = sheet(journal.title || 'All pages', el('div', { class: 'thumbs' }, list.map((p, i) => { const c = el('canvas'); c.dataset.i = i; c.style.aspectRatio = p.meta.land ? '7/5' : '5/7'; io.observe(c); return el('button', { type: 'button', 'aria-current': i === at ? 'page' : null, onclick: () => { d.close(); go(i); } }, c, el('span', {}, pageLabel(p.meta))); })));
-  d.addEventListener('close', () => io.disconnect()); d.querySelector('[aria-current]')?.scrollIntoView({ block: 'center' });
+  await ed.flush(); list = await db.pages(journal.id); const pics = lazyThumbs();
+  const d = sheet(journal.title || 'All pages', el('div', { class: 'thumbs' }, list.map((p, i) => { return el('button', { type: 'button', 'aria-current': i === at ? 'page' : null, onclick: () => { d.close(); go(i); } }, pics.add(p), p.meta.mark && el('b', { class: 'tag', style: `--c:${p.meta.mark.c}` }, p.meta.mark.n || 'Bookmark'), el('span', {}, pageLabel(p.meta))); })));
+  d.addEventListener('close', pics.stop); d.querySelector('[aria-current]')?.scrollIntoView({ block: 'center' });
 }
 function templates(change) {
   const m = ed.page.meta, o = { ...today(), mon: m.opt?.mon || false, ...(change ? m.opt : {}) }, look = { paper: m.paper, accent: m.accent, land: !!m.land }; let n = 1;
@@ -118,7 +143,7 @@ function templates(change) {
 function menu() {
   const p = ed.page, swap = async dir => { const a = list[at], b = list[at + dir], c = list[at + 2 * dir]; if (!b) return; ed.touchMeta({ order: c ? (b.meta.order + c.meta.order) / 2 : b.meta.order + dir }); await reload(a.id); };
   const it = (l, f, o) => btn(l, () => { d.close(); f(); }, o), MODES = { draw: ['Use fingers to draw too', 'Fingers draw now. Use two fingers to move or zoom.'], move: ['Use fingers to move the page (pen draws)', 'One finger now moves the page. Your pen draws.'], smudge: ['Use fingers to smudge (pen draws)', 'Fingers smudge now. Your pen draws. Use two fingers to move or zoom.'] };
-  const d = sheet('Page', el('div', { class: 'menu' }, ...Object.entries(MODES).filter(([k]) => k !== ed.finger()).map(([k, [l, m]]) => it(l, () => { ed.setFinger(k); ed.toolbar(); toast(m); })), it('How to use Kobinnia', () => tour(ed)), it('Fit page to screen', ed.fit), !journal.cover && it('Change layout, shape, paper or date', () => templates(true)), it('Share or save a picture', ed.sharePicture), ...(journal.cover ? [] : [
+  const d = sheet('Page', el('div', { class: 'menu' }, ...Object.entries(MODES).filter(([k]) => k !== ed.finger()).map(([k, [l, m]]) => it(l, () => { ed.setFinger(k); ed.toolbar(); toast(m); })), it('How to use Kobinnia', () => tour(ed)), it('Fit page to screen', ed.fit), !journal.cover && it('Change layout, shape, paper or date', () => templates(true)), !journal.cover && it('Go to a date', askDate), !journal.cover && it(p.meta.mark ? 'Change bookmark' : 'Bookmark this page', bookmark), it('Share or save a picture', ed.sharePicture), ...(journal.cover ? [] : [
     it('Copy this page', async () => { await ed.flush(); const b = list[at + 1]?.meta.order ?? p.meta.order + 2, n = { id: uid(), jid: p.jid, meta: { ...p.meta, order: (p.meta.order + b) / 2, u: now() }, items: structuredClone(p.items) }; await db.save('p_' + n.id, n); reload(n.id); }),
     it('Move page earlier', () => swap(-1), { disabled: at < 1 }), it('Move page later', () => swap(1), { disabled: at >= list.length - 1 }),
     it('Delete page', async () => { ed.touchMeta({ del: true }); await reload(''); toast('Page deleted', 'Undo', async () => { const c = await db.get('p_' + p.id); await db.save('p_' + p.id, { ...c, meta: { ...c.meta, del: false, u: now(c.meta.u) } }); if (journal?.id === p.jid) reload(p.id); }, 10000); }, { class: 'danger' })])));
@@ -153,13 +178,13 @@ async function syncSheet() {
 
 // ---------- start ----------
 const syncBtn = () => el('button', { type: 'button', class: 'sync', onclick: syncSheet }, icon('cloud'), el('b'));
-$('#lib header').append(el('div', { class: 'grow' }), btn('How to use', () => tour(ed)), syncBtn());
+$('#lib header').append(el('div', { class: 'grow' }), btn('Find', () => search(async (j, id) => { if (id) localStorage.setItem('at_' + j.id, id); await openJournal(j); }), { icon: 'find' }), btn('Recently deleted', () => bin(library), { icon: 'bin' }), btn('How to use', () => tour(ed)), syncBtn());
 $('#edbar').append(btn('All journals', library, { icon: 'back' }), el('button', { type: 'button', id: 'where', onclick: overview }), el('div', { class: 'grow' }), ...[['undo', 'Undo', () => ed.doUndo()], ['redo', 'Redo', () => ed.doUndo(false)], ['prev', 'Previous page', () => ed.turnPage(-1), 'back'], ['next', 'Next page', () => ed.turnPage(1), 'next'], ['pages', 'All pages', overview], ['plus', 'Add a page', () => templates(false)], ['share', 'Share', () => ed.sharePicture()], ['more', 'Page options', menu]].map(([id, n, f, i]) => { const b = btn(n, f, { icon: i || id }); b.id = id; return b; }), btn('Done', library, { class: 'primary done' }), syncBtn());
 let rt; db.bus.addEventListener('remote', e => { clearTimeout(rt); rt = setTimeout(async () => {
   if (!journal) { if (!document.querySelector('dialog')) library(); return; }
   if (journal.cover) return;
   const id = ed.page?.id, fresh = await db.pages(journal.id); if (!journal || ed.page?.id !== id) return;
-  const i = fresh.findIndex(p => p.id === id); if (i < 0) return reload(id); fresh[i] = ed.page; list = fresh; at = i; ed.setFinger(ed.finger()); $('#where small').textContent = `${at + 1} of ${list.length}`; $('#prev').disabled = at < 1; $('#next').disabled = at >= list.length - 1;
+  const i = fresh.findIndex(p => p.id === id); if (i < 0) return reload(id); fresh[i] = ed.page; list = fresh; at = i; showMarks(); ed.setFinger(ed.finger()); $('#where small').textContent = `${at + 1} of ${list.length}`; $('#prev').disabled = at < 1; $('#next').disabled = at >= list.length - 1;
 }, 400); });
 await Promise.all(['400 20px Nunito', '700 20px Nunito', '20px "Patrick Hand"', '20px Caveat', '20px Lora', '20px Pacifico'].map(f => document.fonts.load(f).catch(() => {})));
 fonts.init(); await library(); showSync(); sync.init(); navigator.storage?.persist?.();

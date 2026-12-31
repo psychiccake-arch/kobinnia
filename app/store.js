@@ -25,6 +25,8 @@ const emit = (type, detail) => bus.dispatchEvent(new CustomEvent(type, { detail 
 
 export const get = name => tx('docs', 'readonly', (s, ret) => { s.get(name).onsuccess = e => ret(e.target.result?.data); });
 export const journals = async () => (await all('kind', 'j')).map(r => r.data).filter(j => !j.del);
+export const allJournals = async () => (await all('kind', 'j')).map(r => r.data);
+export const allPages = async () => (await all('kind', 'p')).map(r => r.data).filter(p => p.meta);
 export const pages = async jid => (await all('jid', jid)).map(r => r.data).filter(p => !p.meta.del)
   .sort((a, b) => a.meta.order - b.meta.order || (a.id < b.id ? -1 : 1));
 export const fonts = async () => (await all('jid', 'fonts')).map(r => r.data);

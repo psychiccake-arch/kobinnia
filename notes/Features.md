@@ -10,6 +10,11 @@
 - Stencils: 24 shapes plus letters and numbers
 - Hold still at the end of a line or shape to tidy it: straight lines, circles, ovals, squares, rectangles, triangles, diamonds, stars and hearts
 - Share or save a page or cover as a picture, sized for Instagram posts, squares and stories
+- Tap a date on a calendar to open its day, week or month, or **Go to a date** in the … menu
+- Bookmarks with a color and name, shown as tabs down the side
+- Find: typed words, labels, bookmarks and names in every journal
+- Shelves and favorites for journals
+- Recently deleted pages and journals can be brought back
 - Shapes, washi tape in 20 patterns, typed text in 5 fonts, photos, 105 picture stickers in tabs and 36 label stickers
 - Her own fonts: T tool, **Font**, **Add a font**
 - Select, move, resize, turn, duplicate, undo and redo
