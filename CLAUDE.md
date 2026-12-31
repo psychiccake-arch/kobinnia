@@ -7,7 +7,7 @@ Handwriting journal and planner web app (PWA) for one person, used on an iPad (A
 - `notes/`: Obsidian vault with the project notes.
 
 ## After every change
-1. Run the tests, in parallel: `editor`, `sync`, `fonts`, `turn`, `tour`, `cover`, `color`, `offline`, `shots <folder>`.
+1. Run the tests, in parallel: `editor`, `sync`, `fonts`, `turn`, `tour`, `cover`, `color`, `paint`, `offline`, `shots <folder>`.
 2. If any file in `app/` changed, bump `VERSION` in `app/sw.js`, or devices keep the old copy.
 3. Add an entry to `notes/Log.md`, and to `notes/Decisions.md` for a real decision.
 4. Commit and push. The user asked for this so nothing is lost.
@@ -21,6 +21,7 @@ Node is not installed on this PC. `pip install playwright` in a venv includes on
 They use the installed Chrome.
 
 ## Data rules
+- A paint stroke stores its path, brush and seed, never pixels. Changing a brush in `paint.js` changes paintings already made with it: add a new brush instead.
 - Each page item has an edit time `u`; merging keeps the newest of each item (`merge.js`). Deletes are markers (`d: 1`), never removals.
 - Save on the device first, then Drive. A page is 1000 x 1400 units.
 - Changing `Code.gs.txt` means the owner must paste and redeploy it by hand, so avoid it when possible.

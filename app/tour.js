@@ -20,7 +20,7 @@ export function tour(ed) {
     ['Turn the page', 'Drag a bottom corner with your finger, like a real book. The right corner goes forward and the left goes back.', turnDemo],
     ['Or use the arrows', 'Tap a bottom corner with your finger and arrows appear. They hide again on their own, so they stay out of your way.', tapDemo],
     ['How do you want to write?', 'Two fingers always move and zoom the page. You can change this later in the … menu.', choice],
-    ['Make it yours', '', el('ul', { class: 'tips' }, row('plus', 'Add a page', 'Calendars, trackers, lists and more'), row('text', 'Type', 'Tap where the words should go. Add your own fonts there too'), row('sticker', 'Stickers', 'Tape and photos are next to them'), row('select', 'Select', 'Tap something to move, resize or turn it'), row('undo', 'Undo', 'Fixes almost anything'))],
+    ['Make it yours', '', el('ul', { class: 'tips' }, row('plus', 'Add a page', 'Calendars, trackers, lists and more'), row('paint', 'Paint', 'Watercolor, oils, chalk, glitter and more'), row('text', 'Type', 'Tap where the words should go. Add your own fonts there too'), row('sticker', 'Stickers', 'Tape and photos are next to them'), row('select', 'Select', 'Tap something to move, resize or turn it'), row('undo', 'Undo', 'Fixes almost anything'))],
     ['It saves by itself', '', el('ul', { class: 'tips' }, row('cloud', 'Look for Synced', 'Once sync is set up, wait for the cloud to turn green before switching devices'), row('more', 'See this again', 'Open the … menu and choose How to use Kobinnia'))]
   ];
   let i = 0, t0 = 0, raf = 0; const body = el('div', { class: 'tour', 'aria-live': 'polite' }), d = sheet('', body); d.classList.add('small');

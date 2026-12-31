@@ -1,5 +1,6 @@
 // Original page layouts, drawn in code. Page size is 1000 x 1400 units.
 import { drawCover } from './covers.js';
+import { paper } from './paint.js';
 export const W = 1000, H = 1400;
 export const PAPERS = { White: '#ffffff', Ivory: '#fbf7ec', Blush: '#fceff0', Mint: '#edf6f0', Sky: '#edf4fb', Lilac: '#f3effa', Kraft: '#e3d1b4', Night: '#23283a' };
 export const ACCENTS = ['#d9694f', '#d58a1f', '#4d8f6b', '#3b82a0', '#7a67b8', '#c2578a', '#5b6470'];
@@ -67,6 +68,8 @@ export const TEMPLATES = {
   narrow: ['Narrow lined', 'Paper', c => c.rules(60, 90, 880, 1260, 32)],
   dots: ['Dot grid', 'Paper', c => { c.g.fillStyle = c.line; c.g.beginPath(); for (let y = 40; y < H - 20; y += 40) for (let x = 40; x < W; x += 40) { c.g.moveTo(x + 2.4, y); c.g.arc(x, y, 2.4, 0, 7); } c.g.fill(); }],
   grid: ['Graph', 'Paper', c => { for (let x = 40; x < W; x += 40) c.ln(x, 40, x, 1360, .8); for (let y = 40; y <= 1360; y += 40) c.ln(40, y, 960, y, .8); }],
+  watercolor: ['Watercolor paper', 'Paper', c => paper(c.g, 'watercolor')],
+  canvas: ['Canvas', 'Paper', c => paper(c.g, 'canvas')],
   cornell: ['Cornell notes', 'Paper', c => { c.title('Notes', 'Date'); c.text('Cues', 60, 180, 22, { b: 1, c: c.accent }); c.ln(320, 150, 320, 1120, 2); c.rules(345, 150, 595, 960); c.sec('Summary', 60, 1140, 880, 200, 'rules'); }],
 
   month: ['Month', 'Calendars', c => { c.title(MONTHS[c.o.m], c.o.y); month(c, 50, 165, 900, 1185); }, 'month'],

@@ -10,3 +10,4 @@
 - Phones: hid the top-bar page arrows and fixed the journal list buttons running off the screen.
 - She can draw her own journal covers. Pick **Draw my own** when making or editing a journal.
 - Fixed the any-color picker closing while dragging, on covers and for every tool.
+- Added the paint box, watercolor and canvas paper, and the paint book. A journal can now have no name.

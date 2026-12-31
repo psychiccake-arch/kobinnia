@@ -2,13 +2,9 @@
 import { W, H, drawTemplate, isDark } from './templates.js';
 import { stickerBitmap } from './stickers.js';
 import { get } from './store.js';
+import { quad, isPaint, drawPaint } from './paint.js';
 
 const paths = new WeakMap(), pics = new Map();
-const quad = (p, a, b, ra, rb) => {
-  const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); if (l < .01) return;
-  const nx = -dy / l, ny = dx / l; // wound the same way as arc(), so overlaps never cancel out
-  p.moveTo(a[0] - nx * ra, a[1] - ny * ra); p.lineTo(b[0] - nx * rb, b[1] - ny * rb); p.lineTo(b[0] + nx * rb, b[1] + ny * rb); p.lineTo(a[0] + nx * ra, a[1] + ny * ra); p.closePath();
-};
 function build(it) {
   const s = it.pts, n = s.length / 3, p = new Path2D(), P = i => [s[i * 3], s[i * 3 + 1], s[i * 3 + 2]];
   if (it.k !== 'pen') {
@@ -76,7 +72,8 @@ function picture(id, redraw) {
 }
 export function drawItem(g, it, dark, redraw) {
   g.save();
-  if (it.t === 's') {
+  if (it.t === 's' && isPaint(it)) drawPaint(g, it, dark);
+  else if (it.t === 's') {
     let p = paths.get(it); if (!p) paths.set(it, p = build(it));
     if (it.k === 'pen') { g.fillStyle = it.c; g.fill(p); }
     else {
@@ -139,7 +136,7 @@ export function cut(it, x, y, r) {
 // Move/scale/turn any item about a centre point.
 export function transform(it, m) {
   const c = Math.cos(m.rot) * m.s, s = Math.sin(m.rot) * m.s, f = (x, y) => [m.cx + (x - m.cx) * c - (y - m.cy) * s + m.dx, m.cy + (x - m.cx) * s + (y - m.cy) * c + m.dy], o = { ...it }, r2 = v => Math.round(v * 100) / 100;
-  if (it.t === 's' || it.t === 'w') { const k = it.t === 's' ? 3 : 2; o.pts = it.pts.slice(); for (let i = 0; i < o.pts.length; i += k) { const q = f(o.pts[i], o.pts[i + 1]); o.pts[i] = r2(q[0]); o.pts[i + 1] = r2(q[1]); } o.w = it.w * m.s; }
+  if (it.t === 's' || it.t === 'w') { const k = it.t === 's' ? 3 : 2; o.pts = it.pts.slice(); for (let i = 0; i < o.pts.length; i += k) { const q = f(o.pts[i], o.pts[i + 1]); o.pts[i] = r2(q[0]); o.pts[i + 1] = r2(q[1]); } o.w = it.w * m.s; if (it.e) o.e = it.e.map(([r, ...q]) => { const n = [r * m.s]; for (let i = 0; i < q.length; i += 2) n.push(...f(q[i], q[i + 1]).map(r2)); return n; }); }
   else { [o.x, o.y] = f(it.x, it.y); o.w = it.w * m.s; o.h = it.h * m.s; o.rot = (it.rot || 0) + m.rot; if (it.size) o.size = it.size * m.s; }
   return o;
 }

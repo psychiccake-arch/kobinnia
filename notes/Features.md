@@ -1,10 +1,12 @@
 # Features
 - Journals with 8 cover patterns in any color, or a cover she draws herself with all the page tools
 - Pressure-sensitive pen, fine liner, highlighter, two kinds of eraser
+- Paint box with 22 brushes: watercolors, gouache, acrylic, oil, ink, spray, chalks and more. Watercolors mix where they overlap
+- Watercolor paper, canvas paper and a ready-made paint book
 - Shapes, washi tape, typed text in 5 fonts, photos, 39 picture stickers and 18 label stickers
 - Her own fonts: T tool, **Font**, **Add a font**
 - Select, move, resize, turn, duplicate, undo and redo
-- 34 page layouts: calendars, trackers, lists, journaling and plain paper, on 8 paper colors
+- 36 page layouts: calendars, trackers, lists, journaling and plain paper, on 8 paper colors
 - Year planners made in one step, with or without every week
 - Works with no internet, syncs when it is back
 - Pages curl like a book: drag a bottom corner, or tap a corner to show arrows for a few seconds

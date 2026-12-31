@@ -6,13 +6,14 @@ import * as D from './draw.js';
 import { NAMES, WORD_NAMES, wordOf, ratio, stickerBitmap } from './stickers.js';
 import { el, btn, sheet, toast, swatches } from './ui.js';
 import * as fonts from './fonts.js';
+import { BRUSHES, PAINTS, isPaint, mixes, rubOut } from './paint.js';
 
 const INK = ['#22282c', '#5b6470', '#d9543f', '#d9694f', '#d58a1f', '#4d8f6b', '#3b82a0', '#3557a8', '#7a67b8', '#c2578a', '#ffffff'];
 const HI = ['#ffe066', '#ffc09f', '#f7a8c4', '#b8e3a8', '#a5dcf0', '#cdbdf2'];
 const base = document.querySelector('#base'), live = document.querySelector('#live'), stage = document.querySelector('#stage');
 const bg = base.getContext('2d'), lg = live.getContext('2d');
 const S = Object.assign({ tool: 'pen', finger: 'draw' }, JSON.parse(localStorage.getItem('tools') || '{}'));
-for (const [k, v] of Object.entries({ pen: { c: INK[0], w: 5 }, fine: { c: INK[0], w: 4 }, hi: { c: HI[0], w: 30 }, shape: { c: INK[6], w: 5, kind: 'line' }, erase: { w: 16, mode: 'precise' }, tape: { c: '#ee9fb6', w: 46, pat: 'stripes' }, text: { c: INK[0], size: 34, font: 'Nunito' } })) S[k] = { ...v, ...S[k] };
+for (const [k, v] of Object.entries({ pen: { c: INK[0], w: 5 }, fine: { c: INK[0], w: 4 }, hi: { c: HI[0], w: 30 }, paint: { b: 'water', c: PAINTS[12], w: 46, a: 85, ws: {} }, shape: { c: INK[6], w: 5, kind: 'line' }, erase: { w: 16, mode: 'precise' }, tape: { c: '#ee9fb6', w: 46, pat: 'stripes' }, text: { c: INK[0], size: 34, font: 'Nunito' } })) S[k] = { ...v, ...S[k] };
 const keep = () => localStorage.setItem('tools', JSON.stringify(S));
 
 export let page = null;
@@ -39,7 +40,7 @@ function frame() {
     needLive = false;
     lg.setTransform(1, 0, 0, 1, 0, 0); lg.clearRect(0, 0, live.width, live.height);
     lg.setTransform(V.s * dpr, 0, 0, V.s * dpr, V.x * dpr, V.y * dpr);
-    live.style.mixBlendMode = act?.item?.k === 'hi' && page.meta.paper !== 'Night' ? 'multiply' : '';
+    live.style.mixBlendMode = act?.item && (act.item.k === 'hi' || mixes(act.item)) && page.meta.paper !== 'Night' ? 'multiply' : '';
     if (turn) { live.style.mixBlendMode = ''; return drawCurl(lg, turn.sheet, turn.under, turn.paper, turn.P); }
     if (act?.item) { lg.save(); lg.beginPath(); lg.rect(0, 0, W, H); lg.clip(); D.drawItem(lg, act.item, false); lg.restore(); }
     if (act?.kind === 'erase' && act.at) { lg.strokeStyle = '#6d777c'; lg.lineWidth = 1.5 / V.s; lg.beginPath(); lg.arc(act.at[0], act.at[1], S.erase.w, 0, 7); lg.stroke(); }
@@ -181,6 +182,7 @@ function startAct(e) {
   const [x, y] = toPage(e), t = S.tool, o = S[t]; closeText(true); showArrows(false);
   act = { id: e.pointerId, t0: performance.now(), touch: e.pointerType === 'touch', x0: x, y0: y, sx: e.clientX, sy: e.clientY };
   if (t === 'pen' || t === 'fine' || t === 'hi') act.item = { t: 's', k: t, c: o.c, w: o.w, pts: [r1(x), r1(y), press(e)] };
+  else if (t === 'paint') act.item = { t: 's', k: o.b, c: o.c, w: o.w, a: o.a / 100, sd: 1 + Math.random() * 9998 | 0, pts: [r1(x), r1(y), press(e)] };
   else if (t === 'shape') act.item = { t: 's', k: 'shape', c: o.c, w: o.w, pts: [x, y, .5] };
   else if (t === 'tape') act.item = { t: 'w', c: o.c, w: o.w, pat: o.pat, pts: [x, y, x, y] };
   else if (t === 'erase') { act.kind = 'erase'; begin(); eraseAt(x, y); }
@@ -199,8 +201,8 @@ function moveAct(e) {
   if (it?.k === 'shape') it.pts = shape(act.x0, act.y0, x, y);
   else if (it?.t === 'w') { let ty = y, tx = x; if (Math.abs(y - act.y0) < 14) ty = act.y0; else if (Math.abs(x - act.x0) < 14) tx = act.x0; it.pts = [act.x0, act.y0, tx, ty].map(r1); }
   else if (it) {
-    let ev = e.getCoalescedEvents?.() || []; if (!ev.length) ev = [e];
-    for (const c of ev) { const [a, b] = toPage(c), n = it.pts.length; if (Math.hypot(a - it.pts[n - 3], b - it.pts[n - 2]) > .8) it.pts.push(r1(a), r1(b), press(c)); }
+    const min = isPaint(it) ? Math.min(3, Math.max(1, it.w * .04)) : .8; let ev = e.getCoalescedEvents?.() || []; if (!ev.length) ev = [e];
+    for (const c of ev) { const [a, b] = toPage(c), n = it.pts.length; if (Math.hypot(a - it.pts[n - 3], b - it.pts[n - 2]) > min) it.pts.push(r1(a), r1(b), press(c)); }
     act.item = { ...it }; // new object, so the cached outline is rebuilt
   } else if (act.kind === 'erase') { const [a, b] = act.at, n = Math.ceil(Math.hypot(x - a, y - b) / (S.erase.w * .7)) || 1; for (let i = 1; i <= n; i++) eraseAt(a + (x - a) * i / n, b + (y - b) * i / n); }
   else if (act.kind === 'lasso') act.path.push([x, y]);
@@ -237,6 +239,7 @@ function eraseAt(x, y) {
   for (const it of Object.values(page.items)) {
     if (it.d || (it.t !== 's' && it.t !== 'w')) continue; const b = D.bounds(it); if (x < b[0] - r || x > b[2] + r || y < b[1] - r || y > b[3] + r) continue;
     if (S.erase.mode === 'whole' || it.t === 'w') { if (S.erase.mode === 'whole' && D.hit(it, x, y, r)) { put(it.id, null); hit = true; } continue; }
+    if (isPaint(it)) { if (D.hit(it, x, y, r)) { act.rub ||= new Set(); put(it.id, rubOut(it, x, y, r, act.rub.has(it.id))); act.rub.add(it.id); hit = true; } continue; }
     const bits = D.cut(it, x, y, r); if (!bits) continue; hit = true; put(it.id, null);
     for (const pts of bits) { const n = { ...it, id: uid(), pts }; delete n.u; put(n.id, n); }
   }
@@ -332,6 +335,12 @@ export async function sharePicture() {
   const a = el('a', { href: URL.createObjectURL(f), download: f.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9999);
 }
 
+function brushSheet() {
+  const o = S.paint, dark = page.meta.paper === 'Night', pts = []; for (let i = 0; i <= 40; i++) pts.push(28 + i * 4.1, 52 + Math.sin(i / 40 * 6.28) * 17, .3 + .4 * Math.sin(i / 40 * 3.14));
+  const cell = ([k, b]) => { const c = el('canvas', { width: 440, height: 208 }), g = c.getContext('2d'); g.fillStyle = dark ? '#23283a' : '#fff'; g.fillRect(0, 0, 440, 208); g.scale(2, 2); D.drawItem(g, { t: 's', k, c: o.c === '#ffffff' && !dark ? PAINTS[12] : o.c, w: Math.min(34, b[2] * .8), sd: 42, pts }, dark); return el('button', { type: 'button', 'aria-pressed': String(k === o.b), onclick: () => { d.close(); o.ws[o.b] = o.w; o.b = k; o.w = o.ws[k] || b[2]; keep(); toolbar(); } }, c, el('span', {}, b[0])); };
+  const all = Object.entries(BRUSHES), d = sheet('Brushes', ...[...new Set(all.map(([, b]) => b[1]))].flatMap(g => [el('h3', {}, g), el('div', { class: 'brushes' }, all.filter(([, b]) => b[1] === g).map(cell))]));
+}
+export const setTool = t => { S.tool = t; keep(); toolbar(); };
 function fontSheet(choose, cur) {
   const err = el('p', { class: 'err', role: 'alert' }), rows = el('div', { class: 'menu' });
   // No file-type filter: iPad greys out fonts when one is set.
@@ -343,16 +352,20 @@ db.bus.addEventListener('fonts', () => { if (page) { paint(); if (S.tool === 'te
 
 // ---------- toolbar ----------
 const file = el('input', { type: 'file', accept: 'image/*', hidden: true, onchange: () => { if (file.files[0]) addPhoto(file.files[0]); file.value = ''; } }); document.body.append(file);
-const TOOLS = [['pen', 'Pen'], ['fine', 'Fine liner'], ['hi', 'Highlighter'], ['erase', 'Eraser'], ['select', 'Select and move'], ['text', 'Text'], ['shape', 'Shapes'], ['tape', 'Washi tape'], ['sticker', 'Stickers'], ['photo', 'Photo']];
+const TOOLS = [['pen', 'Pen'], ['fine', 'Fine liner'], ['hi', 'Highlighter'], ['paint', 'Paint'], ['erase', 'Eraser'], ['select', 'Select and move'], ['text', 'Text'], ['shape', 'Shapes'], ['tape', 'Washi tape'], ['sticker', 'Stickers'], ['photo', 'Photo']];
 const seg = (o, k, opts, after) => el('div', { class: 'seg' }, opts.map(([v, l]) => btn(l, () => { o[k] = v; keep(); after?.(); toolbar(); }, { on: o[k] === v })));
 export function toolbar() {
   const t = S.tool, o = S[t], bar = document.querySelector('#opts'), kids = [];
   const upd = (k, v, choosing) => { o[k] = v; if (editing) { editing.it[k] = v; editing.place(); if (!choosing) editing.a.focus(); } keep(); if (!choosing) toolbar(); };
-  const slider = (k, a, b, name) => kids.push(el('label', { class: 'rng' }, el('i', { style: `--w:${Math.min(26, Math.max(2, o[k] * (k === 'size' ? .3 : V.s)))}px` }), el('input', { type: 'range', min: a, max: b, value: o[k], 'aria-label': name, oninput: e => { o[k] = +e.target.value; e.target.previousSibling?.style.setProperty('--w', Math.min(26, Math.max(2, o[k] * (k === 'size' ? .3 : V.s))) + 'px'); if (editing) { editing.it[k] = o[k]; editing.place(); } keep(); } })));
+  const dot = k => k === 'a' ? `--w:22px;opacity:${o.a / 100}` : `--w:${Math.min(26, Math.max(2, o[k] * (k === 'size' ? .3 : V.s)))}px`;
+  const slider = (k, a, b, name) => { const i = el('i', { style: dot(k) }); kids.push(el('label', { class: 'rng' }, i, el('input', { type: 'range', min: a, max: b, value: o[k], 'aria-label': name, oninput: e => { o[k] = +e.target.value; i.style.cssText = dot(k); if (editing) { editing.it[k] = o[k]; editing.place(); } keep(); } }))); };
   if (sel) { const one = sel.ids.size === 1 && page.items[[...sel.ids][0]]; if (one?.t === 't') kids.push(btn('Edit text', () => { drop(); S.tool = 'text'; editText(one); }, { class: 'act' })); for (const k in selActs) kids.push(btn(k, selActs[k], { class: 'act' })); }
   else if (t === 'select') kids.push(el('span', { class: 'hint' }, 'Tap something, or circle a few things, to move them.'));
   else if (t === 'erase') { kids.push(seg(o, 'mode', [['precise', 'Just here'], ['whole', 'Whole line']])); slider('w', 6, 60, 'Eraser size'); }
-  else {
+  else if (t === 'paint') {
+    kids.push(btn('Brush: ' + BRUSHES[o.b][0], brushSheet), el('span', { class: 'hint' }, 'Size')); slider('w', 4, 180, 'Brush size'); kids.push(el('span', { class: 'hint' }, 'Strength')); slider('a', 10, 100, 'Paint strength');
+    kids.push(swatches(PAINTS, o.c, (c, choosing) => upd('c', c, choosing), true));
+  } else {
     if (t === 'shape') kids.push(seg(o, 'kind', [['line', 'Line'], ['arrow', 'Arrow'], ['box', 'Box'], ['circle', 'Circle']]));
     if (t === 'tape') kids.push(el('select', { 'aria-label': 'Tape pattern', onchange: e => upd('pat', e.target.value) }, D.TAPES.map(p => el('option', { value: p, selected: p === o.pat }, p[0].toUpperCase() + p.slice(1)))));
     if (t === 'text') kids.push(btn('Font: ' + fonts.nameOf(o.font), () => fontSheet(f => upd('font', f), o.font)));

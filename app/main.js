@@ -13,46 +13,48 @@ const $ = s => document.querySelector(s), today = () => { const d = new Date(); 
 let journal = null, list = [], at = 0;
 
 // ---------- library ----------
+const called = j => j.title || 'untitled journal';
 const coverName = id => 'p_c' + id;
 async function library() {
   await ed.close(); journal = null; document.body.dataset.view = 'lib'; delete document.body.dataset.cover;
   const js = (await db.journals()).sort((a, b) => a.made - b.made);
   const arts = new Map(await Promise.all(js.filter(j => j.art).map(async j => [j.id, await db.get(coverName(j.id))])));
-  const face = j => { const p = arts.get(j.id); if (!p) return el('span', {}, j.title); const c = el('canvas'); thumb(c, p, 260); return c; };
-  $('#shelf').replaceChildren(...js.map(j => el('article', {}, el('button', { type: 'button', class: 'cover', style: `background-image:${cover(j.color, j.pat)}`, onclick: () => openJournal(j), 'aria-label': 'Open ' + j.title }, face(j)), btn('Edit ' + j.title, () => editJournal(j), { icon: 'more', class: 'flat' }))),
+  const face = j => { const p = arts.get(j.id); if (!p) return j.title ? el('span', {}, j.title) : ''; const c = el('canvas'); thumb(c, p, 260); return c; };
+  $('#shelf').replaceChildren(...js.map(j => el('article', {}, el('button', { type: 'button', class: 'cover', style: `background-image:${cover(j.color, j.pat)}`, onclick: () => openJournal(j), 'aria-label': 'Open ' + called(j) }, face(j)), btn('Edit ' + called(j), () => editJournal(j), { icon: 'more', class: 'flat' }))),
     el('article', {}, el('button', { type: 'button', class: 'cover new', onclick: () => editJournal() }, icon('plus'), 'New journal')));
 }
 async function editJournal(j) {
   const drawn = j && await db.get(coverName(j.id));
   const f = { title: j?.title || '', color: j?.color || COLORS[Math.random() * COLORS.length | 0], pat: j?.pat || 'leaves', art: !!j?.art, plate: j?.plate !== false, kit: 'lined', year: today().m > 9 ? today().y + 1 : today().y };
-  const name = el('input', { type: 'text', value: f.title, placeholder: 'Name', maxLength: 60, 'aria-label': 'Journal name', oninput: () => { f.title = name.value; draw(); } });
+  const name = el('input', { type: 'text', value: f.title, placeholder: 'Name (optional)', maxLength: 60, 'aria-label': 'Journal name', oninput: () => { f.title = name.value; draw(); } });
   const prev = el('div', { class: 'cover small' }, el('span')), cols = el('div'), pats = el('div', { class: 'seg wrap' }), kind = el('div', { class: 'seg wrap' }), own = el('div'), go = btn('', () => save(f.art && !drawn), { class: 'primary' }), redo = btn('Edit drawing', () => save(true));
-  const look = () => ({ order: 1, tpl: 'cover', paper: darkCover(f.color) ? 'Night' : 'White', opt: { color: f.color, pat: f.pat, title: f.plate ? f.title.trim() || 'My journal' : '' } });
+  const look = () => ({ order: 1, tpl: 'cover', paper: darkCover(f.color) ? 'Night' : 'White', opt: { color: f.color, pat: f.pat, title: f.plate ? f.title.trim() : '' } });
   let soon = 0; const live = () => { soon ||= requestAnimationFrame(() => { soon = 0; draw(true); }); };
   const draw = keepColors => {
     prev.style.backgroundImage = cover(f.color, f.pat);
-    if (f.art) { const c = el('canvas'); thumb(c, { meta: look(), items: drawn?.items || {} }, 150); prev.replaceChildren(c); } else prev.replaceChildren(el('span', {}, f.title || 'My journal'));
+    if (f.art) { const c = el('canvas'); thumb(c, { meta: look(), items: drawn?.items || {} }, 150); prev.replaceChildren(c); } else prev.replaceChildren(f.title.trim() ? el('span', {}, f.title) : '');
     kind.replaceChildren(...[[false, 'Ready-made'], [true, 'Draw my own']].map(([v, l]) => btn(l, () => { f.art = v; draw(); }, { on: f.art === v })));
     own.replaceChildren(...(f.art ? [el('p', { class: 'hint' }, 'Pick a background color and pattern, then draw on top with pens, stickers, photos and text.'), el('label', { class: 'chk' }, el('input', { type: 'checkbox', checked: f.plate, onchange: e => { f.plate = e.target.checked; draw(); } }), 'Show the name on the cover')] : []));
     go.firstChild.textContent = f.art && !drawn ? (j ? 'Draw cover' : 'Create and draw cover') : j ? 'Save' : 'Create journal'; redo.hidden = !(f.art && drawn);
     if (!keepColors) cols.replaceChildren(swatches(COLORS, f.color, (c, choosing) => { f.color = c; choosing ? live() : draw(); }, true));
     pats.replaceChildren(...PATTERNS.map(p => btn(p[0].toUpperCase() + p.slice(1), () => { f.pat = p; draw(); }, { on: p === f.pat })));
   };
-  const kit = el('select', { onchange: e => f.kit = e.target.value }, [['lined', 'Lined notebook'], ['dots', 'Dot grid notebook'], ['blank', 'Blank notebook'], ['planner', 'Year planner: year + 12 months'], ['weeks', 'Full planner: year, months + every week']].map(([v, l]) => el('option', { value: v }, l)));
+  const kit = el('select', { onchange: e => f.kit = e.target.value }, [['lined', 'Lined notebook'], ['dots', 'Dot grid notebook'], ['blank', 'Blank notebook'], ['paint', 'Paint book: watercolor paper'], ['planner', 'Year planner: year + 12 months'], ['weeks', 'Full planner: year, months + every week']].map(([v, l]) => el('option', { value: v }, l)));
   const year = el('input', { type: 'number', value: f.year, min: 1950, max: 2200, oninput: e => f.year = +e.target.value });
   const d = sheet(j ? 'Edit journal' : 'New journal', el('div', { class: 'two' }, prev, el('div', { class: 'form' }, name, kind, own, cols, pats, !j && el('label', {}, 'Start with', kit), !j && el('label', {}, 'Planner year', year))),
-    el('footer', {}, j && btn('Delete journal', async () => { d.close(); await db.save('j_' + j.id, { ...j, del: true, u: now(j.u) }); library(); toast(`Deleted "${j.title}"`, 'Undo', async () => { const c = await db.get('j_' + j.id); await db.save('j_' + j.id, { ...c, del: false, u: now(c.u) }); library(); }, 10000); }, { class: 'danger' }),
+    el('footer', {}, j && btn('Delete journal', async () => { d.close(); await db.save('j_' + j.id, { ...j, del: true, u: now(j.u) }); library(); toast(`Deleted ${j.title ? `"${j.title}"` : 'the journal'}`, 'Undo', async () => { const c = await db.get('j_' + j.id); await db.save('j_' + j.id, { ...c, del: false, u: now(c.u) }); library(); }, 10000); }, { class: 'danger' }),
       redo, go));
   async function save(paint) {
-        const n = { id: j?.id || uid(), made: j?.made || Date.now(), title: f.title.trim() || 'My journal', color: f.color, pat: f.pat, art: f.art, plate: f.plate, u: now(j?.u) };
+        const n = { id: j?.id || uid(), made: j?.made || Date.now(), title: f.title.trim(), color: f.color, pat: f.pat, art: f.art, plate: f.plate, u: now(j?.u) };
         const docs = [['j_' + n.id, n]]; if (!j) docs.push(...starter(n.id, f).map(p => ['p_' + p.id, p]));
         if (f.art || drawn) docs.push([coverName(n.id), { id: 'c' + n.id, jid: 'cov-' + n.id, meta: { ...look(), u: now(drawn?.meta.u) }, items: drawn?.items || {} }]);
-        await db.saveMany(docs); d.close(); paint ? openCover(n) : j ? library() : openJournal(n);
+        await db.saveMany(docs); d.close(); if (!j && f.kit === 'paint') ed.setTool('paint'); paint ? openCover(n) : j ? library() : openJournal(n);
   }
   draw();
 }
 const mk = (jid, order, tpl, opt = {}, look = {}) => ({ id: uid(), jid, meta: { order, tpl, paper: 'White', accent: ACCENTS[2], ...look, opt: { ...today(), ...opt }, u: now() }, items: {} });
 function starter(jid, f) {
+  if (f.kit === 'paint') return [...Array(10)].map((_, i) => mk(jid, i + 1, 'watercolor'));
   if (f.kit !== 'planner' && f.kit !== 'weeks') return [mk(jid, 1, f.kit)];
   const y = Math.min(2200, Math.max(1950, f.year || today().y)), out = [mk(jid, 1, 'year', { y, m: 0, d: 1 })]; let w = weekStart({ y, m: 0, d: 1 });
   for (let m = 0; m < 12; m++) {
@@ -85,7 +87,7 @@ ed.setHooks(() => {
 async function overview() {
   if (journal.cover) return;
   await ed.flush(); list = await db.pages(journal.id); const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); thumb(e.target, list[e.target.dataset.i], 150); } }), { rootMargin: '300px' });
-  const d = sheet(journal.title, el('div', { class: 'thumbs' }, list.map((p, i) => { const c = el('canvas'); c.dataset.i = i; io.observe(c); return el('button', { type: 'button', 'aria-current': i === at ? 'page' : null, onclick: () => { d.close(); go(i); } }, c, el('span', {}, pageLabel(p.meta))); })));
+  const d = sheet(journal.title || 'All pages', el('div', { class: 'thumbs' }, list.map((p, i) => { const c = el('canvas'); c.dataset.i = i; io.observe(c); return el('button', { type: 'button', 'aria-current': i === at ? 'page' : null, onclick: () => { d.close(); go(i); } }, c, el('span', {}, pageLabel(p.meta))); })));
   d.addEventListener('close', () => io.disconnect()); d.querySelector('[aria-current]')?.scrollIntoView({ block: 'center' });
 }
 function templates(change) {
