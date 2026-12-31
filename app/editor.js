@@ -353,6 +353,13 @@ export async function sharePicture() {
   const a = el('a', { href: URL.createObjectURL(f), download: f.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9999);
 }
 
+const title = p => p[0].toUpperCase() + p.slice(1);
+function tapeSheet() {
+  const o = S.tape, d = sheet('Washi tape', el('div', { class: 'brushes' }, D.TAPES.map(p => {
+    const c = el('canvas', { width: 420, height: 120 }), g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 420, 120); D.drawTape(g, { c: o.c, w: 76, pat: p, pts: [20, 60, 400, 60] });
+    return el('button', { type: 'button', class: p === o.pat ? 'on' : '', 'aria-pressed': String(p === o.pat), onclick: () => { o.pat = p; keep(); d.close(); toolbar(); } }, c, el('span', {}, title(p)));
+  })));
+}
 function brushSheet() {
   const o = S.paint, dark = page.meta.paper === 'Night', pts = []; for (let i = 0; i <= 40; i++) pts.push(28 + i * 4.1, 52 + Math.sin(i / 40 * 6.28) * 17, .3 + .4 * Math.sin(i / 40 * 3.14));
   const cell = ([k, b]) => { const c = el('canvas', { width: 440, height: 208 }), g = c.getContext('2d'); g.fillStyle = dark ? '#23283a' : '#fff'; g.fillRect(0, 0, 440, 208); g.scale(2, 2); D.drawItem(g, { t: 's', k, c: o.c === '#ffffff' && !dark ? PAINTS[12] : o.c, w: Math.min(34, b[2] * .8), sd: 42, pts }, dark); return el('button', { type: 'button', 'aria-pressed': String(k === o.b), onclick: () => { d.close(); o.ws[o.b] = o.w; o.b = k; o.w = o.ws[k] || b[2]; keep(); toolbar(); } }, c, el('span', {}, b[0])); };
@@ -386,7 +393,7 @@ export function toolbar() {
     kids.push(swatches(PAINTS, o.c, (c, choosing) => upd('c', c, choosing), true));
   } else {
     if (t === 'shape') kids.push(seg(o, 'kind', [['line', 'Line'], ['arrow', 'Arrow'], ['box', 'Box'], ['circle', 'Circle']]));
-    if (t === 'tape') kids.push(el('select', { 'aria-label': 'Tape pattern', onchange: e => upd('pat', e.target.value) }, D.TAPES.map(p => el('option', { value: p, selected: p === o.pat }, p[0].toUpperCase() + p.slice(1)))));
+    if (t === 'tape') kids.push(btn('Pattern: ' + title(o.pat), tapeSheet));
     if (t === 'text') kids.push(btn('Font: ' + fonts.nameOf(o.font), () => fontSheet(f => upd('font', f), o.font)));
     slider(t === 'text' ? 'size' : 'w', ...({ pen: [1, 24], fine: [1, 24], hi: [10, 70], shape: [1, 24], tape: [20, 110], text: [16, 110] }[t]), t === 'text' ? 'Text size' : 'Thickness');
     kids.push(swatches(t === 'hi' ? HI : t === 'tape' ? ['#ee9fb6', '#d9694f', '#e8b545', '#7fb894', '#7db5d6', '#a797d8', '#8a949c'] : INK, o.c, (c, choosing) => upd('c', c, choosing), true));

@@ -2,6 +2,7 @@
 import { size, drawTemplate, isDark } from './templates.js';
 import { stickerBitmap } from './stickers.js';
 import { get } from './store.js';
+import { MORE } from './tapes.js';
 import { drawSmudged } from './smudge.js';
 import { quad, isPaint, mixes, drawPaint } from './paint.js';
 
@@ -46,7 +47,7 @@ export function wrap(g, text, w) {
 const meas = document.createElement('canvas').getContext('2d');
 export function textHeight(it) { meas.font = `${it.size}px "${it.font}", Nunito`; return wrap(meas, it.text, it.w).length * it.size * 1.3; }
 
-export const TAPES = ['stripes', 'dots', 'gingham', 'hearts', 'waves', 'plain'];
+export const TAPES = ['stripes', 'dots', 'gingham', 'hearts', 'waves', 'plain', ...Object.keys(MORE)];
 export function drawTape(g, it) {
   const [x1, y1, x2, y2] = it.pts, L = Math.max(10, Math.hypot(x2 - x1, y2 - y1)), h = it.w;
   g.save(); g.translate(x1, y1); g.rotate(Math.atan2(y2 - y1, x2 - x1)); g.globalAlpha *= .88;
@@ -54,7 +55,7 @@ export function drawTape(g, it) {
   for (let i = 1; i <= z; i++) { g.lineTo(L - (i % 2 ? 4 : 0), -h / 2 + (i - .5) * k); g.lineTo(L, -h / 2 + i * k); }
   g.lineTo(0, h / 2); for (let i = z; i > 0; i--) { g.lineTo(4, -h / 2 + (i - .5) * k); g.lineTo(0, -h / 2 + (i - 1) * k); }
   g.closePath(); g.fillStyle = it.c; g.fill(); g.clip(); g.fillStyle = g.strokeStyle = 'rgba(255,255,255,.62)';
-  const s = it.pat;
+  const s = it.pat; if (Object.hasOwn(MORE, s)) MORE[s](g, L, h);
   if (s === 'stripes') { g.lineWidth = h * .17; for (let x = -h; x < L + h; x += h * .42) { g.beginPath(); g.moveTo(x, h / 2); g.lineTo(x + h * .6, -h / 2); g.stroke(); } }
   if (s === 'dots') for (let x = h * .2, i = 0; x < L + h; x += h * .28, i++) { g.beginPath(); g.arc(x, i % 2 ? h * .22 : -h * .22, h * .1, 0, 7); g.fill(); }
   if (s === 'gingham') { g.globalAlpha *= .75; const q = h / 4; for (let x = 0; x < L; x += q * 2) g.fillRect(x, -h / 2, q, h); g.fillRect(0, -h / 2, L, q); g.fillRect(0, 0, L, q); }
