@@ -47,7 +47,7 @@ export function wrap(g, text, w) {
   return lines;
 }
 const meas = document.createElement('canvas').getContext('2d');
-export function textHeight(it) { meas.font = `${it.size}px "${it.font}"`; return wrap(meas, it.text, it.w).length * it.size * 1.3; }
+export function textHeight(it) { meas.font = `${it.size}px "${it.font}", Nunito`; return wrap(meas, it.text, it.w).length * it.size * 1.3; }
 
 export const TAPES = ['stripes', 'dots', 'gingham', 'hearts', 'waves', 'plain'];
 export function drawTape(g, it) {
@@ -88,7 +88,7 @@ export function drawItem(g, it, dark, redraw) {
   else {
     g.translate(it.x, it.y); g.rotate(it.rot || 0);
     if (it.t === 't') {
-      g.font = `${it.size}px "${it.font}"`; g.fillStyle = it.c; g.textBaseline = 'middle';
+      g.font = `${it.size}px "${it.font}", Nunito`; g.fillStyle = it.c; g.textBaseline = 'middle';
       wrap(g, it.text, it.w).forEach((l, i) => g.fillText(l, -it.w / 2, -it.h / 2 + (i + .5) * it.size * 1.3));
     } else {
       const b = it.t === 'k' ? stickerBitmap(it.name, redraw) : picture(it.asset, redraw);

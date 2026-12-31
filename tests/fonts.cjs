@@ -1,0 +1,15 @@
+const { run, ok, journal, ptr, line, items, fakeDrive } = require('./lib.cjs'), fs = require('fs'), path = require('path');
+run('fonts', async s => {
+  const a = await s.device(), b = await s.device(), key = 'k'.repeat(40), ttf = 'C:/Windows/Fonts/comic.ttf'; s.drive = fakeDrive(key);
+  for (const p of [a, b]) await p.evaluate(async c => (await import('./sync.js')).connect(c), { url: s.url + '/exec', key });
+  const go = p => p.evaluate(async () => { const y = await import('./sync.js'), e = await import('./editor.js'); await e.flush(); await y.now(); await y.now(); });
+  const pickFile = async f => { const [c] = await Promise.all([a.waitForEvent('filechooser'), a.click('dialog >> text=Add a font')]); await c.setFiles(f); };
+  await journal(a); await a.click('#toolrow [aria-label=Text]'); await ptr(a, line('touch', 9, [[200, 300], [200, 300]])); await a.keyboard.type('Hello'); await a.click('text=Font: Nunito'); await a.waitForTimeout(300); ok(await a.isVisible('#stage textarea'), 'typing stays open while choosing a font');
+  await pickFile({ name: 'x.ttf', mimeType: 'font/ttf', buffer: Buffer.from('not a font') }); await a.waitForSelector('text=isn\'t a font'); ok(true, 'bad file explained'); await pickFile({ name: 'x.zip', mimeType: 'application/zip', buffer: Buffer.from('zz') }); await a.waitForSelector('text=zip file'); ok(true, 'zip explained');
+  await pickFile({ name: 'Comic_Sans-Regular.ttf', mimeType: 'font/ttf', buffer: fs.readFileSync(ttf) }); await a.waitForSelector('dialog button:has-text("Comic Sans")'); if (process.argv[2]) await a.screenshot({ path: path.join(process.argv[2], 'fonts.png') }); await a.click('dialog button:has-text("Comic Sans")'); await a.waitForTimeout(250);
+  await a.click('#toolrow [aria-label=Pen]'); const t = (await items(a))[0]; ok(t?.text === 'Hello' && t.font.startsWith('kf-'), 'text uses the added font', t);
+  await go(a); await go(b); await b.waitForTimeout(700); const has = (p, f) => p.evaluate(f => [...document.fonts].some(x => x.family.replace(/"/g, '') === f && x.status === 'loaded'), f); ok(await has(b, t.font), 'font reaches the other device');
+  const wide = (p, f) => p.evaluate(f => { const g = document.createElement('canvas').getContext('2d'); g.font = `40px "${f}", Nunito`; const w = g.measureText('Hello there').width; g.font = '40px Nunito'; return Math.abs(w - g.measureText('Hello there').width) > 3; }, f); ok(await wide(b, t.font), 'other device really draws with it');
+  await a.reload(); await a.waitForSelector('body[data-ready]'); await a.waitForTimeout(400); ok(await has(a, t.font), 'font survives a restart');
+  await a.click('[aria-label="Open Trip"]'); await a.click('#toolrow [aria-label=Text]'); await a.click('#opts >> text=Font: Comic Sans'); await a.click('dialog >> text=Remove'); await a.waitForTimeout(200); ok(!(await a.isVisible('dialog button:has-text("Comic Sans")')), 'remove hides it'); await go(a); await go(b); await b.waitForTimeout(300); ok(await b.evaluate(async () => (await import('./fonts.js')).list().length) === 5, 'removal syncs'); ok(await has(b, t.font), 'pages using it keep it');
+});

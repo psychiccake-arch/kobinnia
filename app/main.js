@@ -6,6 +6,7 @@ import { cover, COLORS, PATTERNS } from './covers.js';
 import { thumb } from './draw.js';
 import { el, btn, icon, sheet, toast, swatches } from './ui.js';
 import * as ed from './editor.js';
+import * as fonts from './fonts.js';
 
 const $ = s => document.querySelector(s), today = () => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth(), d: d.getDate() }; };
 let journal = null, list = [], at = 0;
@@ -131,7 +132,7 @@ let rt; db.bus.addEventListener('remote', e => { clearTimeout(rt); rt = setTimeo
   const i = fresh.findIndex(p => p.id === id); if (i < 0) return reload(id); fresh[i] = ed.page; list = fresh; at = i; ed.setFinger(ed.finger()); $('#where small').textContent = `${at + 1} of ${list.length}`; $('#prev').disabled = at < 1; $('#next').disabled = at >= list.length - 1;
 }, 400); });
 await Promise.all(['400 20px Nunito', '700 20px Nunito', '20px "Patrick Hand"', '20px Caveat', '20px Lora', '20px Pacifico'].map(f => document.fonts.load(f).catch(() => {})));
-await library(); showSync(); sync.init(); navigator.storage?.persist?.();
+fonts.init(); await library(); showSync(); sync.init(); navigator.storage?.persist?.();
 document.body.dataset.ready = 1;
 if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller; const reg = await navigator.serviceWorker.register('sw.js').catch(() => null);

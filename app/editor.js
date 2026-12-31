@@ -4,10 +4,10 @@ import { W, H, pageLabel } from './templates.js';
 import * as D from './draw.js';
 import { NAMES, WORD_NAMES, wordOf, ratio, stickerBitmap } from './stickers.js';
 import { el, btn, sheet, toast, swatches } from './ui.js';
+import * as fonts from './fonts.js';
 
 const INK = ['#22282c', '#5b6470', '#d9543f', '#d9694f', '#d58a1f', '#4d8f6b', '#3b82a0', '#3557a8', '#7a67b8', '#c2578a', '#ffffff'];
 const HI = ['#ffe066', '#ffc09f', '#f7a8c4', '#b8e3a8', '#a5dcf0', '#cdbdf2'];
-const FONTS = ['Nunito', 'Patrick Hand', 'Caveat', 'Lora', 'Pacifico'];
 const base = document.querySelector('#base'), live = document.querySelector('#live'), stage = document.querySelector('#stage');
 const bg = base.getContext('2d'), lg = live.getContext('2d');
 const S = Object.assign({ tool: 'pen', finger: 'draw' }, JSON.parse(localStorage.getItem('tools') || '{}'));
@@ -234,8 +234,8 @@ function textAt(x, y) { const h = D.sorted(page).reverse().find(i => i.t === 't'
 function editText(it) {
   closeText(); const a = el('textarea', { value: it.text, spellcheck: true, 'aria-label': 'Text', placeholder: 'Type or write here' }); editing = { id: it.id, it: { ...it }, a }; stage.append(a);
   const top = it.y - it.h / 2;
-  editing.place = () => { const i = editing.it; a.style.cssText = `left:${V.x + (i.x - i.w / 2) * V.s}px;top:${V.y + top * V.s}px;width:${i.w * V.s + 4}px;font:${i.size * V.s}px/1.3 "${i.font}";color:${i.c};`; a.style.height = '0'; a.style.height = a.scrollHeight + 'px'; };
-  a.addEventListener('input', editing.place); a.addEventListener('blur', () => setTimeout(() => { if (editing?.a === a && !document.activeElement?.closest?.('#tools')) closeText(); }, 150));
+  editing.place = () => { const i = editing.it; a.style.cssText = `left:${V.x + (i.x - i.w / 2) * V.s}px;top:${V.y + top * V.s}px;width:${i.w * V.s + 4}px;font:${i.size * V.s}px/1.3 "${i.font}",Nunito;color:${i.c};`; a.style.height = '0'; a.style.height = a.scrollHeight + 'px'; };
+  a.addEventListener('input', editing.place); a.addEventListener('blur', () => setTimeout(() => { if (editing?.a === a && !document.activeElement?.closest?.('#tools,dialog')) closeText(); }, 150));
   editing.top = top; editing.place(); a.focus(); paint(); toolbar();
 }
 function closeText() {
@@ -268,6 +268,15 @@ export async function sharePicture() {
   const a = el('a', { href: URL.createObjectURL(f), download: f.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9999);
 }
 
+function fontSheet(choose, cur) {
+  const err = el('p', { class: 'err', role: 'alert' }), rows = el('div', { class: 'menu' });
+  // No file-type filter: iPad greys out fonts when one is set.
+  const inp = el('input', { type: 'file', multiple: true, hidden: true, onchange: async () => { err.textContent = ''; let last; for (const f of inp.files) try { last = await fonts.add(f); } catch (e) { err.textContent = e.message; } inp.value = ''; if (last) cur = last; draw(); if (last) { choose(last); rows.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' }); } } });
+  const draw = () => rows.replaceChildren(...fonts.list().map(f => { const b = btn(f.name, () => { d.close(); choose(f.family); }, { on: f.family === cur }); b.style.cssText = `font:24px "${f.family}",Nunito;flex:1`; return el('div', { class: 'row' }, b, f.id && btn('Remove', async () => { await fonts.hide(f.family); if (cur === f.family) { cur = 'Nunito'; choose(cur); } draw(); toast('Removed from the list. Pages that use it keep it.'); }, { class: 'danger' })); }));
+  const d = sheet('Fonts', err, rows, el('footer', {}, inp, btn('Add a font', () => inp.click(), { class: 'primary' })), el('p', { class: 'hint' }, 'Pick a .ttf or .otf file. Added fonts sync to your other devices through Google Drive.')); draw();
+}
+db.bus.addEventListener('fonts', () => { if (page) { paint(); if (S.tool === 'text' && !sel) toolbar(); } });
+
 // ---------- toolbar ----------
 const file = el('input', { type: 'file', accept: 'image/*', hidden: true, onchange: () => { if (file.files[0]) addPhoto(file.files[0]); file.value = ''; } }); document.body.append(file);
 const TOOLS = [['pen', 'Pen'], ['fine', 'Fine liner'], ['hi', 'Highlighter'], ['erase', 'Eraser'], ['select', 'Select and move'], ['text', 'Text'], ['shape', 'Shapes'], ['tape', 'Washi tape'], ['sticker', 'Stickers'], ['photo', 'Photo']];
@@ -282,7 +291,7 @@ export function toolbar() {
   else {
     if (t === 'shape') kids.push(seg(o, 'kind', [['line', 'Line'], ['arrow', 'Arrow'], ['box', 'Box'], ['circle', 'Circle']]));
     if (t === 'tape') kids.push(el('select', { 'aria-label': 'Tape pattern', onchange: e => upd('pat', e.target.value) }, D.TAPES.map(p => el('option', { value: p, selected: p === o.pat }, p[0].toUpperCase() + p.slice(1)))));
-    if (t === 'text') kids.push(el('select', { 'aria-label': 'Font', onchange: e => upd('font', e.target.value) }, FONTS.map(p => el('option', { value: p, selected: p === o.font, style: `font-family:"${p}"` }, p))));
+    if (t === 'text') kids.push(btn('Font: ' + fonts.nameOf(o.font), () => fontSheet(f => upd('font', f), o.font)));
     slider(t === 'text' ? 'size' : 'w', ...({ pen: [1, 24], fine: [1, 24], hi: [10, 70], shape: [1, 24], tape: [20, 110], text: [16, 110] }[t]), t === 'text' ? 'Text size' : 'Thickness');
     kids.push(swatches(t === 'hi' ? HI : t === 'tape' ? ['#ee9fb6', '#d9694f', '#e8b545', '#7fb894', '#7db5d6', '#a797d8', '#8a949c'] : INK, o.c, c => upd('c', c), true));
   }

@@ -14,7 +14,7 @@ const newer = (a, b) => {
 export function merge(name, a, b) {
   if (!a) return b;
   if (!b) return a;
-  if (name[0] === 'a') return a;
+  if (name[0] === 'a') return b.del ? b : a; // pictures and fonts never change, fonts can be hidden
   if (name[0] === 'j') return newer(a, b);
   const items = { ...a.items };
   for (const id in b.items) items[id] = newer(items[id], b.items[id]);

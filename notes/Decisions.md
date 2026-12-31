@@ -6,3 +6,5 @@
 **Merge by item, not by page.** If both devices change the same page while apart, both sets of changes are kept.
 
 **Original art only.** All layouts, covers and stickers were made for Kobinnia. Fonts are open licensed.
+
+**Her fonts stay out of the repo.** The repo is public, so putting bought fonts in it would be giving them away. She adds them in the app instead.
