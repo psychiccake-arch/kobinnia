@@ -42,7 +42,7 @@ function frame() {
     needLive = false;
     lg.setTransform(1, 0, 0, 1, 0, 0); lg.clearRect(0, 0, live.width, live.height);
     lg.setTransform(V.s * dpr, 0, 0, V.s * dpr, V.x * dpr, V.y * dpr);
-    live.style.mixBlendMode = act?.item && (act.item.k === 'hi' || mixes(act.item)) && page.meta.paper !== 'Night' ? 'multiply' : '';
+    live.style.mixBlendMode = act?.item && mixes(act.item) && page.meta.paper !== 'Night' ? 'multiply' : '';
     if (turn) { live.style.mixBlendMode = ''; return drawCurl(lg, turn.sheet, turn.under, turn.paper, turn.P, W, H); }
     if (act?.item) { lg.save(); lg.beginPath(); lg.rect(0, 0, W, H); lg.clip(); D.drawItem(lg, act.item, false); lg.restore(); }
     if (act?.kind === 'erase' && act.at) { lg.strokeStyle = '#6d777c'; lg.lineWidth = 1.5 / V.s; lg.beginPath(); lg.arc(act.at[0], act.at[1], S.erase.w, 0, 7); lg.stroke(); }

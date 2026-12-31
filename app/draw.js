@@ -2,7 +2,7 @@
 import { size, drawTemplate, isDark } from './templates.js';
 import { stickerBitmap } from './stickers.js';
 import { get } from './store.js';
-import { quad, isPaint, drawPaint } from './paint.js';
+import { quad, isPaint, mixes, drawPaint } from './paint.js';
 
 const paths = new WeakMap(), pics = new Map();
 function build(it) {
@@ -78,7 +78,7 @@ export function drawItem(g, it, dark, redraw) {
     if (it.k === 'pen') { g.fillStyle = it.c; g.fill(p); }
     else {
       g.strokeStyle = it.c; g.lineWidth = it.w; g.lineCap = g.lineJoin = 'round';
-      if (it.k === 'hi') { g.globalAlpha *= dark ? .4 : .5; if (!dark) g.globalCompositeOperation = 'multiply'; }
+      if (it.k === 'hi') { g.globalAlpha *= dark ? .4 : .5; if (!dark && mixes(it)) g.globalCompositeOperation = 'multiply'; }
       g.stroke(p);
     }
   } else if (it.t === 'w') drawTape(g, it);

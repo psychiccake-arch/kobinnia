@@ -116,7 +116,8 @@ const mix2 = (c, d) => hex(rgb(c).map(v => v + (255 - v) * d));
 function turn(c, deg) { const a = deg * Math.PI / 180, C = Math.cos(a), S = Math.sin(a), [r, g, b] = rgb(c); return hex([r * (.213 + C * .787 - S * .213) + g * (.715 - C * .715 - S * .715) + b * (.072 - C * .072 + S * .928), r * (.213 - C * .213 + S * .143) + g * (.715 + C * .285 + S * .14) + b * (.072 - C * .072 - S * .283), r * (.213 - C * .213 - S * .787) + g * (.715 - C * .715 + S * .715) + b * (.072 + C * .928 + S * .072)]); }
 export const PAINTS = ['#1d1f24', '#5a3a28', '#a4552a', '#c98b3c', '#f2c230', '#f28c28', '#e2492f', '#b3202c', '#e86a92', '#a83279', '#6a3d9a', '#33479e', '#2a7fc4', '#5fb8d9', '#1f8f8a', '#2f7d3b', '#8bb13c', '#f0d9c0', '#8a94a0', '#ffffff'];
 export const isPaint = it => it.k in BRUSHES;
-export const mixes = it => !!BRUSHES[it.k]?.[4]?.mul;
+// See-through paint can only darken, so white and very pale colors go on like solid paint instead.
+export const mixes = it => (it.k === 'hi' || !!BRUSHES[it.k]?.[4]?.mul) && Math.min(...rgb(it.c)) < 215;
 export const reach = it => it.w * (.75 + (BRUSHES[it.k]?.[4]?.pad || 0)) + 4;
 
 // ---------- layers ----------
