@@ -54,8 +54,10 @@ async function openJournal(j) {
   journal = j; document.body.dataset.view = 'ed'; list = await db.pages(j.id);
   if (!list.length) { const p = mk(j.id, 1, 'lined'); await db.save('p_' + p.id, p); list = [p]; }
   const last = localStorage.getItem('at_' + j.id); await go(Math.max(0, list.findIndex(p => p.id === last)));
+  if (list.length > 1 && !localStorage.getItem('turnHint') && !document.querySelector('.toast')) { localStorage.setItem('turnHint', 1); toast('To turn the page, drag a bottom corner with your finger. Tap a corner to show arrows.', 'OK', () => {}, 12000); }
 }
 async function go(i) { at = Math.max(0, Math.min(list.length - 1, i)); localStorage.setItem('at_' + journal.id, list[at].id); await ed.open(list[at]); }
+ed.setTurner({ peek: d => list[at + d], more: () => templates(false), commit: async p => { const i = list.findIndex(x => x.id === p.id); if (journal && i >= 0) await go(i); } });
 const reload = async id => { await ed.flush(); list = await db.pages(journal.id); if (!list.length) return openJournal(journal); const i = list.findIndex(p => p.id === id); await go(i < 0 ? at : i); };
 ed.setHooks(() => {
   if (!ed.page) return; const c = ed.can(); $('#undo').disabled = !c.undo; $('#redo').disabled = !c.redo; $('#prev').disabled = at < 1; $('#next').disabled = at >= list.length - 1;
@@ -125,7 +127,7 @@ async function syncSheet() {
 // ---------- start ----------
 const syncBtn = () => el('button', { type: 'button', class: 'sync', onclick: syncSheet }, icon('cloud'), el('b'));
 $('#lib header').append(syncBtn());
-$('#edbar').append(btn('All journals', library, { icon: 'back' }), el('button', { type: 'button', id: 'where', onclick: overview }), el('div', { class: 'grow' }), ...[['undo', 'Undo', () => ed.doUndo()], ['redo', 'Redo', () => ed.doUndo(false)], ['prev', 'Previous page', () => go(at - 1), 'back'], ['next', 'Next page', () => go(at + 1), 'next'], ['pages', 'All pages', overview], ['plus', 'Add a page', () => templates(false)], ['more', 'Page options', menu]].map(([id, n, f, i]) => { const b = btn(n, f, { icon: i || id }); b.id = id; return b; }), syncBtn());
+$('#edbar').append(btn('All journals', library, { icon: 'back' }), el('button', { type: 'button', id: 'where', onclick: overview }), el('div', { class: 'grow' }), ...[['undo', 'Undo', () => ed.doUndo()], ['redo', 'Redo', () => ed.doUndo(false)], ['prev', 'Previous page', () => ed.turnPage(-1), 'back'], ['next', 'Next page', () => ed.turnPage(1), 'next'], ['pages', 'All pages', overview], ['plus', 'Add a page', () => templates(false)], ['more', 'Page options', menu]].map(([id, n, f, i]) => { const b = btn(n, f, { icon: i || id }); b.id = id; return b; }), syncBtn());
 let rt; db.bus.addEventListener('remote', e => { clearTimeout(rt); rt = setTimeout(async () => {
   if (!journal) { if (!document.querySelector('dialog')) library(); return; }
   const id = ed.page?.id, fresh = await db.pages(journal.id); if (!journal || ed.page?.id !== id) return;

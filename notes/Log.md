@@ -5,3 +5,4 @@
 - Fixed squished label stickers and added page arrows on phones.
 - Made the repo public and put the app online with GitHub Pages. Journals are never stored on GitHub.
 - Added "Add a font" so she can use fonts she has bought. They are saved on her devices and in her Drive.
+- Pages now turn like a book. Drag a bottom corner with a finger, or tap a corner for arrows that hide themselves. A palm resting there while the pen writes is ignored.

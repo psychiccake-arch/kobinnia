@@ -1,6 +1,7 @@
 import * as db from './store.js';
 import { now, uid } from './merge.js';
-import { W, H, pageLabel } from './templates.js';
+import { W, H, PAPERS, pageLabel } from './templates.js';
+import { drawCurl } from './curl.js';
 import * as D from './draw.js';
 import { NAMES, WORD_NAMES, wordOf, ratio, stickerBitmap } from './stickers.js';
 import { el, btn, sheet, toast, swatches } from './ui.js';
@@ -39,6 +40,7 @@ function frame() {
     lg.setTransform(1, 0, 0, 1, 0, 0); lg.clearRect(0, 0, live.width, live.height);
     lg.setTransform(V.s * dpr, 0, 0, V.s * dpr, V.x * dpr, V.y * dpr);
     live.style.mixBlendMode = act?.item?.k === 'hi' && page.meta.paper !== 'Night' ? 'multiply' : '';
+    if (turn) { live.style.mixBlendMode = ''; return drawCurl(lg, turn.sheet, turn.under, turn.paper, turn.P); }
     if (act?.item) { lg.save(); lg.beginPath(); lg.rect(0, 0, W, H); lg.clip(); D.drawItem(lg, act.item, false); lg.restore(); }
     if (act?.kind === 'erase' && act.at) { lg.strokeStyle = '#6d777c'; lg.lineWidth = 1.5 / V.s; lg.beginPath(); lg.arc(act.at[0], act.at[1], S.erase.w, 0, 7); lg.stroke(); }
     if (act?.kind === 'lasso') { lg.strokeStyle = '#1f6f68'; lg.lineWidth = 2 / V.s; lg.setLineDash([8 / V.s, 6 / V.s]); lg.beginPath(); act.path.forEach(p => lg.lineTo(...p)); lg.stroke(); lg.setLineDash([]); }
@@ -83,8 +85,8 @@ export async function flush() {
 }
 const newZ = () => Math.max(0, ...Object.values(page.items).map(i => i.z || 0)) + 1;
 function finish() { closeText(); if (act) endAct(true); drop(); }
-export async function open(p) { if (page) { finish(); await flush(); } page = p; undo = []; redo = []; sel = act = batch = null; resize(); toolbar(); onChange(); }
-export async function close() { finish(); await flush(); page = null; }
+export async function open(p) { if (page) { finish(); await flush(); } turn = hold = null; page = p; undo = []; redo = []; sel = act = batch = null; resize(); toolbar(); onChange(); }
+export async function close() { finish(); await flush(); turn = hold = null; showArrows(false); page = null; }
 export const touchMeta = m => { page.meta = { ...page.meta, ...m, u: now(page.meta.u) }; persist(); paint(); onChange(); };
 db.bus.addEventListener('remote', e => {
   if (!page) return; const { name, data } = e.detail;
@@ -115,6 +117,59 @@ function lasso(path) {
   return D.sorted(page).filter(i => { if (i.t === 's') { let n = 0; for (let k = 0; k < i.pts.length; k += 3) n += inPoly(i.pts[k], i.pts[k + 1], path); return n > i.pts.length / 6; } if (i.t === 'w') return inPoly((i.pts[0] + i.pts[2]) / 2, (i.pts[1] + i.pts[3]) / 2, path); return inPoly(i.x, i.y, path); }).map(i => i.id);
 }
 
+// ---------- turning pages ----------
+let turn = null, hold = null, busy = false, queued = 0, turner = null, arrowT = 0;
+export const setTurner = t => turner = t;
+const arrows = el('div', { id: 'turn' }); stage.append(arrows);
+function showArrows(on) {
+  clearTimeout(arrowT); arrows.classList.toggle('on', !!on); if (!on) return;
+  const b = (label, dir, ic) => btn(label, () => { showArrows(true); dir > 0 && !turner.peek(1) ? turner.more() : turnPage(dir); }, { icon: ic, disabled: dir < 0 && !turner.peek(-1) });
+  arrows.replaceChildren(b('Previous page', -1, 'back'), turner.peek(1) ? b('Next page', 1, 'next') : b('Add a page', 1, 'plus')); arrowT = setTimeout(showArrows, 4000);
+}
+function bitmap(p) {
+  const c = document.createElement('canvas'), k = V.s * dpr; c.width = Math.ceil(W * k); c.height = Math.ceil(H * k); const g = c.getContext('2d');
+  const go = () => { g.setTransform(k, 0, 0, k, 0, 0); D.drawPage(g, p, null, () => { go(); if (turn) paint(false); }); }; go(); return c;
+}
+function startTurn(dir) {
+  const other = turner.peek(dir); if (!other) return false;
+  finish(); fit(); const top = dir > 0 ? page : other;
+  turn = { dir, other, sheet: bitmap(top), under: bitmap(dir > 0 ? other : page), paper: PAPERS[top.meta.paper] || '#fff', P: [dir * W, H] }; paint(false); return true;
+}
+const smooth = matchMedia('(prefers-reduced-motion: reduce)');
+async function endTurn(ok) {
+  const t = turn, from = t.P, to = [(ok ? -t.dir : t.dir) * W, H], ms = smooth.matches ? 0 : 180 + 380 * Math.abs(to[0] - from[0]) / (2 * W), lift = H - from[1] < 40 && ok ? .16 * H : 0; busy = true;
+  try {
+    if (ms) await new Promise(done => { const t0 = performance.now(), step = n => { if (turn !== t) return done(); const q = Math.min(1, Math.max(0, (n - t0) / ms)), z = q < .5 ? 2 * q * q : 1 - 2 * (1 - q) ** 2; t.P = [from[0] + (to[0] - from[0]) * z, from[1] + (to[1] - from[1]) * z - Math.sin(Math.PI * z) * lift]; paint(false); q < 1 ? requestAnimationFrame(step) : done(); }; requestAnimationFrame(step); });
+    if (turn === t && ok) await turner.commit(t.other);
+  } finally { busy = false; if (turn === t) turn = null; paint(); }
+  if (arrows.classList.contains('on')) showArrows(true);
+  const q = queued; queued = 0; if (q && page) turnPage(q);
+}
+export function turnPage(dir) { if (!page) return; if (busy || turn) { queued = dir; return; } if (startTurn(dir)) return endTurn(true); }
+// Which bottom corner of the page a touch landed on: 1 right, -1 left, 0 neither.
+function corner(e) {
+  const r = stage.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, z = Math.min(64, W * V.s * .14), R = V.x + W * V.s, B = V.y + H * V.s;
+  return y < B - z ? 0 : x > R - z ? 1 : x < V.x + z ? -1 : 0;
+}
+const atFit = () => V.s <= Math.min((stage.clientWidth - 20) / W, (stage.clientHeight - 20) / H) * 1.03;
+const startHold = (e, zone) => hold = { id: e.pointerId, zone, x: e.clientX, y: e.clientY, lx: e.clientX, lt: performance.now(), v: 0 };
+function moveHold(e) {
+  const h = hold, dx = e.clientX - h.x, dy = e.clientY - h.y, t = performance.now();
+  if (t > h.lt) { h.v = .6 * h.v + .4 * (e.clientX - h.lx) / (t - h.lt); h.lx = e.clientX; h.lt = t; }
+  if (!h.dir) {
+    if (Math.hypot(dx, dy) < 12) return; const dir = dx < 0 ? 1 : -1;
+    if (h.zone ? dir !== h.zone : !atFit() || Math.abs(dx) < Math.abs(dy) * 1.2) { hold = null; if (S.finger === 'move' && touches.size) { startGesture(); pinch = pinchFrom(); } return; }
+    if (!startTurn(dir)) { hold = null; if (dir > 0) toast('This is the last page.', 'Add a page', () => turner.more()); return; }
+    h.dir = dir;
+  }
+  turn.P = [h.dir > 0 ? W + Math.min(0, dx) / V.s : -W + 2 * Math.max(0, dx) / V.s, H + Math.min(0, dy) / V.s * .6]; paint(false);
+}
+function endHold(ok, e) {
+  const h = hold; hold = null; if (!h.dir) { if (ok) { closeText(); showArrows(!arrows.classList.contains('on')); } return; }
+  const far = -h.dir * (e.clientX - h.x) / (W * V.s), v = performance.now() - h.lt > 120 ? 0 : -h.dir * h.v; endTurn(ok && (far > .3 && v > -.3 || far > .06 && v > .45));
+}
+function dropHold() { if (hold?.dir) { turn = null; paint(); } hold = null; }
+
 // ---------- pen, finger and mouse ----------
 const touches = new Map(), ignored = new Set(); let penAt = 0, pinch = null, penDown = false;
 const toPage = e => { const r = stage.getBoundingClientRect(); return [(e.clientX - r.left - V.x) / V.s, (e.clientY - r.top - V.y) / V.s]; };
@@ -122,7 +177,7 @@ const r1 = v => Math.round(v * 10) / 10;
 const press = e => e.pointerType === 'pen' ? Math.round(Math.min(1, Math.max(.05, e.pressure || .5)) * 100) / 100 : .5;
 
 function startAct(e) {
-  const [x, y] = toPage(e), t = S.tool, o = S[t]; closeText(true);
+  const [x, y] = toPage(e), t = S.tool, o = S[t]; closeText(true); showArrows(false);
   act = { id: e.pointerId, t0: performance.now(), touch: e.pointerType === 'touch', x0: x, y0: y, sx: e.clientX, sy: e.clientY };
   if (t === 'pen' || t === 'fine' || t === 'hi') act.item = { t: 's', k: t, c: o.c, w: o.w, pts: [r1(x), r1(y), press(e)] };
   else if (t === 'shape') act.item = { t: 's', k: 'shape', c: o.c, w: o.w, pts: [x, y, .5] };
@@ -192,17 +247,22 @@ function zoomAt(px, py, k) { const s = Math.min(9, Math.max(.15, V.s * k)); k = 
 function pinchFrom() { const p = [...touches.values()], r = stage.getBoundingClientRect(); if (p.length === 1) return { n: 1, x: p[0].x - r.left, y: p[0].y - r.top, d: 1 }; return { n: 2, x: (p[0].x + p[1].x) / 2 - r.left, y: (p[0].y + p[1].y) / 2 - r.top, d: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) || 1 }; }
 
 stage.addEventListener('pointerdown', e => {
-  if (!page || e.target.closest('textarea')) return; e.preventDefault(); 
+  if (!page || e.target.closest('textarea,button')) return; e.preventDefault(); if (busy) return ignored.add(e.pointerId);
   if (e.pointerType === 'pen') {
     // The palm usually lands just before the pen tip: throw that mark away.
-    penDown = true; penAt = performance.now(); if (act?.touch) endAct(false); if (pinch) { pinch = null; endGesture(); }
+    penDown = true; penAt = performance.now(); dropHold(); if (act?.touch) endAct(false); if (pinch) { pinch = null; endGesture(); }
     for (const id of touches.keys()) ignored.add(id); touches.clear();
     if (!localStorage.getItem('penHint')) { localStorage.setItem('penHint', 1); toast('Pen found. Want fingers to move the page instead of drawing?', 'Yes', () => { S.finger = 'move'; keep(); toolbar(); }, 9000); }
     try { stage.setPointerCapture(e.pointerId); } catch {} if (act) endAct(true); return startAct(e);
   }
-  if (e.pointerType === 'mouse') { if (e.button || act) return; try { stage.setPointerCapture(e.pointerId); } catch {} return startAct(e); }
+  if (e.pointerType === 'mouse') { if (e.button || act || hold) return; try { stage.setPointerCapture(e.pointerId); } catch {} const z = corner(e); return z ? startHold(e, z) : startAct(e); }
   if (penDown || (penAt && performance.now() - penAt < 500) || (penAt && Math.max(e.width, e.height) > 70)) return ignored.add(e.pointerId);
   touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (touches.size === 1) {
+    const z = corner(e), palm = penAt && Math.max(e.width, e.height) > 42;
+    if (z && palm) { touches.delete(e.pointerId); return ignored.add(e.pointerId); }
+    if (z || (S.finger === 'move' && S.tool !== 'text' && S.tool !== 'select')) return startHold(e, z);
+  } else dropHold();
   if (touches.size === 1 && S.finger === 'draw') return startAct(e);
   if (touches.size === 1 && (S.tool === 'text' || S.tool === 'select')) return startAct(e);
   if (touches.size === 2 && act?.touch) { if (performance.now() - act.t0 > 400 && act.far > 20) { touches.delete(e.pointerId); return ignored.add(e.pointerId); } endAct(false); }
@@ -212,21 +272,23 @@ stage.addEventListener('pointermove', e => {
   if (!page || ignored.has(e.pointerId)) return;
   if (e.pointerType === 'pen' && penDown) penAt = performance.now();
   if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (hold?.id === e.pointerId) return moveHold(e);
   if (act?.id === e.pointerId) return moveAct(e);
   if (pinch && touches.has(e.pointerId)) { const q = pinchFrom(); if (q.n !== pinch.n) { pinch = q; return; } V.x += q.x - pinch.x; V.y += q.y - pinch.y; if (q.n === 2) zoomAt(q.x, q.y, q.d / pinch.d); clampView(); pinch = q; paint(); }
 });
 const up = ok => e => {
   if (e.pointerType === 'pen') { penDown = false; penAt = performance.now(); }
   touches.delete(e.pointerId); if (ignored.delete(e.pointerId)) return;
+  if (hold?.id === e.pointerId) return endHold(ok, e);
   if (act?.id === e.pointerId) endAct(ok || act.item?.pts.length > 12, e);
   if (pinch) { if (touches.size) pinch = pinchFrom(); else { pinch = null; endGesture(); } }
 };
 stage.addEventListener('pointerup', up(true)); stage.addEventListener('pointercancel', up(false));
 // Stops iPad Scribble, text selection and double-tap zoom from stealing strokes.
-for (const t of ['touchstart', 'touchmove']) stage.addEventListener(t, e => { if (!e.target.closest('textarea')) e.preventDefault(); }, { passive: false });
+for (const t of ['touchstart', 'touchmove']) stage.addEventListener(t, e => { if (!e.target.closest('textarea,button')) e.preventDefault(); }, { passive: false });
 stage.addEventListener('contextmenu', e => e.preventDefault());
 stage.addEventListener('wheel', e => { if (!page) return; e.preventDefault(); const r = stage.getBoundingClientRect(); startGesture(); if (e.ctrlKey) zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY / 200)); else { V.x -= e.deltaX; V.y -= e.deltaY; } clampView(); paint(); endGesture(); }, { passive: false });
-addEventListener('keydown', e => { if (!page || e.target.closest('textarea,input,select,dialog')) return; const z = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z'; if (z) { e.preventDefault(); doUndo(!e.shiftKey); } else if ((e.key === 'Delete' || e.key === 'Backspace') && sel) selActs.Delete(); });
+addEventListener('keydown', e => { if (!page || e.target.closest('textarea,input,select,dialog')) return; const z = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z'; if (z) { e.preventDefault(); doUndo(!e.shiftKey); } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') turnPage(e.key === 'ArrowLeft' ? -1 : 1); else if ((e.key === 'Delete' || e.key === 'Backspace') && sel) selActs.Delete(); });
 addEventListener('pagehide', flush); document.addEventListener('visibilitychange', () => document.hidden && flush());
 
 // ---------- text ----------

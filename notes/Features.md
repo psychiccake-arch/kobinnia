@@ -7,4 +7,5 @@
 - 34 page layouts: calendars, trackers, lists, journaling and plain paper, on 8 paper colors
 - Year planners made in one step, with or without every week
 - Works with no internet, syncs when it is back
+- Pages curl like a book: drag a bottom corner, or tap a corner to show arrows for a few seconds
 - Two fingers move and zoom. One finger can draw or move the page (**…** menu)
