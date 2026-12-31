@@ -229,7 +229,23 @@ function startAct(e) {
   }
   paint(false);
 }
+// Holding still at the end of a line makes it straight. Until she lifts, moving the end aims it.
+const HOLD = 550, canStraighten = it => it?.t === 's' && it.k !== 'shape';
+function watchHold(e) {
+  const a = act; if (!canStraighten(a.item) || a.straight) return; if (a.hx != null && Math.hypot(e.clientX - a.hx, e.clientY - a.hy) < 6) return;
+  a.hx = e.clientX; a.hy = e.clientY; clearTimeout(a.hold); a.hold = setTimeout(() => { if (act === a && nearlyStraight(a.item.pts)) { a.straight = 1; const p = a.item.pts; aim(a, p.at(-3), p.at(-2)); } }, HOLD);
+}
+function nearlyStraight(p) { // a wobbly line counts, handwriting and curves do not
+  const n = p.length, x = p[0], y = p[1], dx = p[n - 3] - x, dy = p[n - 2] - y, d = Math.hypot(dx, dy); if (d * V.s < 50) return false; let len = 0, off = 0;
+  for (let i = 3; i < n; i += 3) { len += Math.hypot(p[i] - p[i - 3], p[i + 1] - p[i - 2]); off = Math.max(off, Math.abs((p[i] - x) * dy - (p[i + 1] - y) * dx) / d); } return len < d * 1.3 && off < d * .14 + 4 / V.s;
+}
+function aim(a, x, y) {
+  const p = a.item.pts, n = p.length / 3; a.press ??= Math.round(p.reduce((s, v, i) => s + (i % 3 === 2 ? v : 0), 0) / n * 100) / 100;
+  let dx = x - a.x0, dy = y - a.y0; if (Math.abs(dy) < Math.abs(dx) * .045) dy = 0; else if (Math.abs(dx) < Math.abs(dy) * .045) dx = 0; // level or upright when it is close
+  const k = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 12)), pts = []; for (let i = 0; i <= k; i++) pts.push(r1(a.x0 + dx * i / k), r1(a.y0 + dy * i / k), a.press); a.item = { ...a.item, pts }; paint(false);
+}
 function moveAct(e) {
+  watchHold(e); if (act.straight) return aim(act, ...toPage(e));
   const [x, y] = toPage(e), it = act.item, far = Math.hypot(x - act.x0, y - act.y0);
   if (it?.k === 'shape') it.pts = shape(act.x0, act.y0, x, y);
   else if (it?.t === 'w') { let ty = y, tx = x; if (Math.abs(y - act.y0) < 14) ty = act.y0; else if (Math.abs(x - act.x0) < 14) tx = act.x0; it.pts = [act.x0, act.y0, tx, ty].map(r1); }
@@ -253,7 +269,7 @@ function moveAct(e) {
   act.far = Math.max(act.far || 0, far * V.s); if (it && it !== act.item) return paint(false); if (it?.k === 'shape' || it?.t === 'w') act.item = { ...it }; paint(false);
 }
 function endAct(ok, e) {
-  const a = act; act = null; if (!a) return;
+  const a = act; act = null; if (!a) return; clearTimeout(a.hold);
   if (a.kind === 'erase') { if (ok) { if (a.wipe) { const n = tuck({ ...a.wipe, id: uid(), z: newZ() }); put(n.id, n); } commit(); } else { for (const [id, b] of batch || []) if (b) page.items[id] = b; else delete page.items[id]; batch = null; } return paint(); }
   if (sel && ['move', 'size', 'turn'].includes(a.kind)) { if (ok) bake(); else sel.m = ident(sel.box); return paint(false); }
   if (!ok) return paint(false);
