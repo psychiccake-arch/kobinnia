@@ -27,3 +27,6 @@
 - Fill bucket, coloring pages, PDF export and her own layouts.
 - Birthdays and dates, daily question, On this day, and passcodes.
 - Voice notes, and seasonal packs of stickers, washi tape and patterned paper.
+
+## 2026-12-31
+- She can pick several pages and delete them together: tap the page name at the top, then **Select pages to delete**, or use **Delete several pages** in the … menu. One Undo brings them all back.

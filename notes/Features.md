@@ -14,6 +14,7 @@
 - Bookmarks with a color and name, shown as tabs down the side
 - Find: typed words, labels, bookmarks and names in every journal
 - Shelves and favorites for journals
+- Select several pages and delete them together, with one Undo
 - Recently deleted pages and journals can be brought back
 - Fill bucket: tap inside a shape, a calendar box or a coloring page
 - 9 original coloring pages. Paint never covers the lines

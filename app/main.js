@@ -136,11 +136,25 @@ ed.setHooks(() => {
   if (!ed.page) return; showMarks(); const c = ed.can(); $('#undo').disabled = !c.undo; $('#redo').disabled = !c.redo; $('#prev').disabled = at < 1; $('#next').disabled = at >= list.length - 1;
   $('#where').replaceChildren(el('b', {}, pageLabel(ed.page.meta)), el('small', {}, journal.cover ? journal.title : `${at + 1} of ${list.length}`));
 });
-async function overview() {
+// Every page in the journal. Tap one to open it, or pick several to delete.
+async function overview(picking = false) {
   if (journal.cover) return;
-  await ed.flush(); list = await db.pages(journal.id); const pics = lazyThumbs();
-  const d = sheet(journal.title || 'All pages', el('div', { class: 'thumbs' }, list.map((p, i) => { return el('button', { type: 'button', 'aria-current': i === at ? 'page' : null, onclick: () => { d.close(); go(i); } }, pics.add(p), p.meta.mark && el('b', { class: 'tag', style: `--c:${p.meta.mark.c}` }, p.meta.mark.n || 'Bookmark'), el('span', {}, pageLabel(p.meta))); })));
+  await ed.flush(); list = await db.pages(journal.id); const all = list, here = ed.page.id, pics = lazyThumbs(), picked = new Set(), bar = el('div', { class: 'picks' });
+  const tiles = all.map((p, i) => el('button', { type: 'button', 'aria-current': p.id === here ? 'page' : null, onclick: () => { if (picking) { if (!picked.delete(p.id)) picked.add(p.id); return draw(); } d.close(); go(i); } }, pics.add(p), p.meta.mark && el('b', { class: 'tag', style: `--c:${p.meta.mark.c}` }, p.meta.mark.n || 'Bookmark'), el('span', {}, pageLabel(p.meta))));
+  const grid = el('div', { class: 'thumbs' }, tiles), mode = on => { picking = on; picked.clear(); draw(); bar.querySelector('button').focus(); };
+  const draw = () => {
+    grid.classList.toggle('picking', picking); tiles.forEach((t, i) => picking ? t.setAttribute('aria-pressed', String(picked.has(all[i].id))) : t.removeAttribute('aria-pressed')); const n = picked.size, full = n === all.length;
+    bar.replaceChildren(...(picking ? [el('span', { role: 'status' }, n ? `${n} selected` : 'Tap the pages to delete'), btn('Cancel', () => mode(false)), btn(full ? 'Select none' : 'Select all', () => { picked.clear(); if (!full) all.forEach(p => picked.add(p.id)); draw(); }), btn(n > 1 ? `Delete ${n} pages` : 'Delete page', () => { d.close(); deletePages(all, picked); }, { class: 'danger', disabled: !n })] : [btn('Select pages to delete', () => mode(true))]));
+  };
+  const d = sheet(journal.title || 'All pages', grid); d.append(bar); draw();
   d.addEventListener('close', pics.stop); d.querySelector('[aria-current]')?.scrollIntoView({ block: 'center' });
+}
+// Deletes pages together, so one Undo brings them all back. Stays on this page, or the nearest one left.
+async function deletePages(all, ids) {
+  const jid = journal.id, i = all.findIndex(p => p.id === ed.page.id), left = p => !ids.has(p.id), stay = all.slice(i).find(left) || all.slice(0, i).reverse().find(left);
+  const mark = async (l, del) => { const docs = (await Promise.all(l.map(id => db.get('p_' + id)))).filter(p => p && !p.meta.del === del); await db.saveMany(docs.map(p => ['p_' + p.id, { ...p, meta: { ...p.meta, del, u: now(p.meta.u) } }])); return docs.map(p => p.id); };
+  await ed.flush(); const gone = await mark([...ids], true); await reload(stay?.id);
+  toast(gone.length === 1 ? 'Page deleted' : `${gone.length} pages deleted`, 'Undo', async () => { await ed.flush(); await mark(gone, false); if (journal?.id === jid) reload(ids.has(all[i].id) ? all[i].id : ed.page.id); }, 10000);
 }
 function templates(change) {
   const m = ed.page.meta, o = { ...today(), mon: m.opt?.mon || false, ...(change ? m.opt : {}) }, look = { paper: m.paper, accent: m.accent, land: !!m.land }; let n = 1;
@@ -197,7 +211,7 @@ function menu() {
     it('Save journal as PDF', pdfSheet), it('Save as my layout', saveLayout),
     it('Copy this page', async () => { await ed.flush(); const b = list[at + 1]?.meta.order ?? p.meta.order + 2, n = { id: uid(), jid: p.jid, meta: { ...p.meta, order: (p.meta.order + b) / 2, u: now() }, items: structuredClone(p.items) }; await db.save('p_' + n.id, n); reload(n.id); }),
     it('Move page earlier', () => swap(-1), { disabled: at < 1 }), it('Move page later', () => swap(1), { disabled: at >= list.length - 1 }),
-    it('Delete page', async () => { ed.touchMeta({ del: true }); await reload(''); toast('Page deleted', 'Undo', async () => { const c = await db.get('p_' + p.id); await db.save('p_' + p.id, { ...c, meta: { ...c.meta, del: false, u: now(c.meta.u) } }); if (journal?.id === p.jid) reload(p.id); }, 10000); }, { class: 'danger' })])));
+    it('Delete page', async () => { ed.touchMeta({ del: true }); await reload(''); toast('Page deleted', 'Undo', async () => { const c = await db.get('p_' + p.id); await db.save('p_' + p.id, { ...c, meta: { ...c.meta, del: false, u: now(c.meta.u) } }); if (journal?.id === p.jid) reload(p.id); }, 10000); }, { class: 'danger' }), it('Delete several pages', () => overview(true), { class: 'danger' })])));
 }
 
 // ---------- sync ----------
@@ -230,7 +244,7 @@ async function syncSheet() {
 // ---------- start ----------
 const syncBtn = () => el('button', { type: 'button', class: 'sync', onclick: syncSheet }, icon('cloud'), el('b'));
 $('#lib header').append(el('div', { class: 'grow' }), btn('Find', () => search(openAt), { icon: 'find' }), btn('Birthdays and dates', showDates, { icon: 'cal' }), btn('Recently deleted', () => bin(library), { icon: 'bin' }), btn('How to use', () => tour(ed)), syncBtn());
-$('#edbar').append(btn('All journals', library, { icon: 'back' }), el('button', { type: 'button', id: 'where', onclick: overview }), el('div', { class: 'grow' }), ...[['undo', 'Undo', () => ed.doUndo()], ['redo', 'Redo', () => ed.doUndo(false)], ['prev', 'Previous page', () => ed.turnPage(-1), 'back'], ['next', 'Next page', () => ed.turnPage(1), 'next'], ['pages', 'All pages', overview], ['plus', 'Add a page', () => templates(false)], ['share', 'Share', () => ed.sharePicture()], ['more', 'Page options', menu]].map(([id, n, f, i]) => { const b = btn(n, f, { icon: i || id }); b.id = id; return b; }), btn('Done', library, { class: 'primary done' }), syncBtn());
+$('#edbar').append(btn('All journals', library, { icon: 'back' }), el('button', { type: 'button', id: 'where', onclick: () => overview() }), el('div', { class: 'grow' }), ...[['undo', 'Undo', () => ed.doUndo()], ['redo', 'Redo', () => ed.doUndo(false)], ['prev', 'Previous page', () => ed.turnPage(-1), 'back'], ['next', 'Next page', () => ed.turnPage(1), 'next'], ['pages', 'All pages', overview], ['plus', 'Add a page', () => templates(false)], ['share', 'Share', () => ed.sharePicture()], ['more', 'Page options', menu]].map(([id, n, f, i]) => { const b = btn(n, f, { icon: i || id }); b.id = id; return b; }), btn('Done', library, { class: 'primary done' }), syncBtn());
 db.bus.addEventListener('remote', async e => { if (e.detail.name === 'p_dates') { await dates.load(); if (journal) ed.refresh(); } });
 // A journal with a passcode is covered while the app is in the background, and closes again after a minute away.
 let left = 0; document.addEventListener('visibilitychange', async () => {
