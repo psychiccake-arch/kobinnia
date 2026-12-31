@@ -8,6 +8,7 @@ import { el, btn, sheet, toast, swatches } from './ui.js';
 import * as fonts from './fonts.js';
 import { drawSmudged, forgetSmudges, liveSmudge } from './smudge.js';
 import { STENCILS, LETTERS, stencilName, drawStencil } from './stencils.js';
+import { findShape, strokePoints } from './shapes.js';
 import * as mine from './mine.js';
 import { tabBox, PAPER_PATTERNS, EDGES, FRAMES, isSquare, RIBBONS, STAMPS, BITS, isScrap, scrapBitmap, today } from './scrap.js';
 import { BRUSHES, PAINTS, isPaint, mixes, rubOut } from './paint.js';
@@ -237,8 +238,9 @@ function watchHold(e) {
   a.hold ||= setInterval(() => {
     if (act !== a || a.straight) return clearInterval(a.hold); const now = performance.now(), near = a.trail.filter(q => q[0] > now - HOLD), l = a.trail.at(-1); if (now - a.t0 < HOLD) return;
     const before = a.trail.filter(q => q[0] <= now - HOLD).at(-1); if (!before) return; const all = [before, ...near], x = all.reduce((n, q) => n + q[1], 0) / all.length, y = all.reduce((n, q) => n + q[2], 0) / all.length;
-    if (all.some(q => Math.hypot(q[1] - x, q[2] - y) > STILL) || !nearlyStraight(a.item.pts)) return;
-    a.straight = 1; clearInterval(a.hold); aim(a, ...toPage({ clientX: l[1], clientY: l[2] }));
+    if (all.some(q => Math.hypot(q[1] - x, q[2] - y) > STILL)) { a.tried = 0; return; } if (a.tried) return; a.tried = 1;
+    const shape = nearlyStraight(a.item.pts) ? null : findShape(a.item.pts, 1 / V.s); if (!shape && !nearlyStraight(a.item.pts)) return;
+    a.straight = 1; clearInterval(a.hold); if (shape) { const m = [0, 1].map(k => (Math.min(...shape.line.map(q => q[k])) + Math.max(...shape.line.map(q => q[k]))) / 2); a.shape = shape; a.mid = m; a.grab = toPage({ clientX: l[1], clientY: l[2] }); } aim(a, ...toPage({ clientX: l[1], clientY: l[2] }));
   }, 60);
 }
 function nearlyStraight(p) { // a wobbly or slightly bowed line counts, handwriting and real curves do not
@@ -249,6 +251,10 @@ function nearlyStraight(p) { // a wobbly or slightly bowed line counts, handwrit
 }
 function aim(a, x, y) {
   const p = a.item.pts, n = p.length / 3; a.press ??= Math.round(p.reduce((s, v, i) => s + (i % 3 === 2 ? v : 0), 0) / n * 100) / 100;
+  if (a.shape) { // still holding, moving in or out resizes it
+    if (!a.sized && a.fixed) { if (Math.hypot(x - a.grab[0], y - a.grab[1]) * V.s < 14) return; a.sized = 1; } a.fixed = 1; const [cx, cy] = a.mid, k = a.sized ? Math.min(8, Math.max(.15, Math.hypot(x - cx, y - cy) / (Math.hypot(a.grab[0] - cx, a.grab[1] - cy) || 1))) : 1;
+    a.item = { ...a.item, pts: strokePoints({ ...a.shape, line: a.shape.line.map(q => [cx + (q[0] - cx) * k, cy + (q[1] - cy) * k]) }, a.press) }; return paint(false);
+  }
   let dx = x - a.x0, dy = y - a.y0; if (Math.abs(dy) < Math.abs(dx) * .045) dy = 0; else if (Math.abs(dx) < Math.abs(dy) * .045) dx = 0; // level or upright when it is close
   const k = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 12)), pts = []; for (let i = 0; i <= k; i++) pts.push(r1(a.x0 + dx * i / k), r1(a.y0 + dy * i / k), a.press); a.item = { ...a.item, pts }; paint(false);
 }
