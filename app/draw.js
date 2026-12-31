@@ -4,10 +4,11 @@ import { stickerBitmap } from './stickers.js';
 import { get } from './store.js';
 import { MORE } from './tapes.js';
 import { drawSmudged } from './smudge.js';
-import { drawPaper, drawFramed, isRibbon, drawRibbon, isScrap, scrapBitmap } from './scrap.js';
+import { drawPaper, drawFlap, drawFramed, isRibbon, drawRibbon, isScrap, scrapBitmap } from './scrap.js';
+import { through } from './stencils.js';
 import { quad, isPaint, mixes, drawPaint } from './paint.js';
 
-const paths = new WeakMap(), pics = new Map();
+const bares = new WeakMap(), paths = new WeakMap(), pics = new Map();
 function build(it) {
   const s = it.pts, n = s.length / 3, p = new Path2D(), P = i => [s[i * 3], s[i * 3 + 1], s[i * 3 + 2]];
   if (it.k !== 'pen') {
@@ -74,6 +75,7 @@ export function picture(id, redraw) {
   return null;
 }
 export function drawItem(g, it, dark, redraw) {
+  if (it.cl) { const { cl, ...bare } = it; let b = bares.get(it); if (!b) bares.set(it, b = bare); return through(g, cl, !dark && mixes(it), q => drawItem(q, b, dark, redraw)); }
   g.save();
   if (it.t === 's' && isPaint(it)) drawPaint(g, it, dark);
   else if (isRibbon(it)) drawRibbon(g, it);
@@ -91,7 +93,7 @@ export function drawItem(g, it, dark, redraw) {
     if (it.t === 't') {
       g.font = `${it.size}px "${it.font}", Nunito`; g.fillStyle = it.c; g.textBaseline = 'middle';
       wrap(g, it.text, it.w).forEach((l, i) => g.fillText(l, -it.w / 2, -it.h / 2 + (i + .5) * it.size * 1.3));
-    } else if (it.t === 'p') drawPaper(g, it);
+    } else if (it.t === 'p') it.flap ? drawFlap(g, it, lifted.has(it.id)) : drawPaper(g, it);
     else if (it.t === 'i' && it.fr) drawFramed(g, it, picture(it.asset, redraw));
     else {
       const b = it.t === 'k' ? isScrap(it.name) ? scrapBitmap(it.name, it.c, it.tx) : stickerBitmap(it.name, redraw) : picture(it.asset, redraw);
@@ -101,7 +103,19 @@ export function drawItem(g, it, dark, redraw) {
   }
   g.restore();
 }
-export const sorted = page => Object.values(page.items).filter(i => !i.d).sort((a, b) => a.z - b.z || (a.id < b.id ? -1 : 1));
+// Things tucked under a flip-up note (in: its id) stay with it. They show only while it is lifted, and things stuck to its front hide then.
+export const lifted = new Set();
+export function everything(page) {
+  const host = i => { const f = i.in && page.items[i.in]; return f && !f.d ? f : null; }, key = i => { const f = host(i); return f ? [f.z, f.id, 1, i.z] : [i.z, i.id, 0, 0]; }, keys = new Map(), list = Object.values(page.items).filter(i => !i.d); for (const i of list) keys.set(i, key(i));
+  return list.sort((a, b) => { const p = keys.get(a), q = keys.get(b); return p[0] - q[0] || (p[1] < q[1] ? -1 : p[1] > q[1] ? 1 : p[2] - q[2] || p[3] - q[3] || (a.id < b.id ? -1 : 1)); });
+}
+const mid = i => { const b = bounds(i); return [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]; };
+export const onFront = (f, i) => i !== f && !i.in && !i.flap && i.z > f.z && hit(f, ...mid(i), 0);
+export const under = (f, i) => !i.flap && hit(f, ...mid(i), 0);
+export function sorted(page) {
+  const list = everything(page), flaps = list.filter(i => i.flap); if (!flaps.length) return list; const up = flaps.filter(f => lifted.has(f.id));
+  return list.filter(i => { const f = i.in && page.items[i.in]; if (f && !f.d) return lifted.has(f.id); return !up.some(u => onFront(u, i)); });
+}
 export function drawPage(g, page, skip, redraw) {
   g.save(); g.beginPath(); g.rect(0, 0, ...size(page.meta)); g.clip();
   const list = sorted(page).filter(it => !skip?.has(it.id)), dark = isDark(page.meta.paper);
@@ -121,10 +135,12 @@ export function bounds(it) {
   if (it.t === 's' || it.t === 'm') for (let i = 0; i < it.pts.length; i += 3) add(it.pts[i], it.pts[i + 1], it.w / 2);
   else if (it.t === 'w') { add(it.pts[0], it.pts[1], it.w / 2); add(it.pts[2], it.pts[3], it.w / 2); }
   else { const c = Math.abs(Math.cos(it.rot || 0)), s = Math.abs(Math.sin(it.rot || 0)), w = (it.w * c + it.h * s) / 2, h = (it.w * s + it.h * c) / 2; add(it.x - w, it.y - h, 0); add(it.x + w, it.y + h, 0); }
+  if (it.cl) { const c = bounds({ ...it.cl, t: 'x' }); x0 = Math.max(x0, c[0]); y0 = Math.max(y0, c[1]); x1 = Math.max(x0, Math.min(x1, c[2])); y1 = Math.max(y0, Math.min(y1, c[3])); }
   return [x0, y0, x1, y1];
 }
 const seg = (px, py, ax, ay, bx, by) => { const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(px - ax - t * dx, py - ay - t * dy); };
 export function hit(it, x, y, r) {
+  if (it.cl && !hit({ ...it.cl, t: 'x' }, x, y, r)) return false;
   if (it.t === 's' || it.t === 'm') { const p = it.pts, d = r + it.w / 2; if (p.length === 3) return Math.hypot(p[0] - x, p[1] - y) < d; for (let i = 3; i < p.length; i += 3) if (seg(x, y, p[i - 3], p[i - 2], p[i], p[i + 1]) < d) return true; return false; }
   if (it.t === 'w') return seg(x, y, ...it.pts) < r + it.w / 2;
   const a = -(it.rot || 0), dx = x - it.x, dy = y - it.y, u = dx * Math.cos(a) - dy * Math.sin(a), v = dx * Math.sin(a) + dy * Math.cos(a);
@@ -145,6 +161,7 @@ export function transform(it, m) {
   const c = Math.cos(m.rot) * m.s, s = Math.sin(m.rot) * m.s, f = (x, y) => [m.cx + (x - m.cx) * c - (y - m.cy) * s + m.dx, m.cy + (x - m.cx) * s + (y - m.cy) * c + m.dy], o = { ...it }, r2 = v => Math.round(v * 100) / 100;
   if (it.t === 's' || it.t === 'w' || it.t === 'm') { const k = it.t === 'w' ? 2 : 3; o.pts = it.pts.slice(); for (let i = 0; i < o.pts.length; i += k) { const q = f(o.pts[i], o.pts[i + 1]); o.pts[i] = r2(q[0]); o.pts[i + 1] = r2(q[1]); } o.w = it.w * m.s; if (it.e) o.e = it.e.map(([r, ...q]) => { const n = [r * m.s]; for (let i = 0; i < q.length; i += 2) n.push(...f(q[i], q[i + 1]).map(r2)); return n; }); }
   else { [o.x, o.y] = f(it.x, it.y); o.w = it.w * m.s; o.h = it.h * m.s; o.rot = (it.rot || 0) + m.rot; if (it.size) o.size = it.size * m.s; if (it.q) o.q = it.q * m.s; }
+  if (it.cl) { const [x, y] = f(it.cl.x, it.cl.y); o.cl = { ...it.cl, x: r2(x), y: r2(y), w: it.cl.w * m.s, h: it.cl.h * m.s, rot: (it.cl.rot || 0) + m.rot }; }
   return o;
 }
 

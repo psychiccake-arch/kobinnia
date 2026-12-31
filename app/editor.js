@@ -7,7 +7,9 @@ import { STICKER_GROUPS, WORD_NAMES, wordOf, ratio, stickerBitmap } from './stic
 import { el, btn, sheet, toast, swatches } from './ui.js';
 import * as fonts from './fonts.js';
 import { drawSmudged, forgetSmudges, liveSmudge } from './smudge.js';
-import { PAPER_PATTERNS, EDGES, FRAMES, isSquare, RIBBONS, STAMPS, BITS, isScrap, scrapBitmap, today } from './scrap.js';
+import { STENCILS, LETTERS, stencilName, drawStencil } from './stencils.js';
+import * as mine from './mine.js';
+import { tabBox, PAPER_PATTERNS, EDGES, FRAMES, isSquare, RIBBONS, STAMPS, BITS, isScrap, scrapBitmap, today } from './scrap.js';
 import { BRUSHES, PAINTS, isPaint, mixes, rubOut } from './paint.js';
 
 const INK = ['#22282c', '#5b6470', '#d9543f', '#d9694f', '#d58a1f', '#4d8f6b', '#3b82a0', '#3557a8', '#7a67b8', '#c2578a', '#ffffff'];
@@ -16,13 +18,14 @@ const HI = ['#ffe066', '#ffc09f', '#f7a8c4', '#b8e3a8', '#a5dcf0', '#cdbdf2'];
 const base = document.querySelector('#base'), live = document.querySelector('#live'), stage = document.querySelector('#stage');
 const bg = base.getContext('2d'), lg = live.getContext('2d');
 const S = Object.assign({ tool: 'pen', finger: 'draw' }, JSON.parse(localStorage.getItem('tools') || '{}'));
-for (const [k, v] of Object.entries({ pen: { c: INK[0], w: 5 }, fine: { c: INK[0], w: 4 }, hi: { c: HI[0], w: 30 }, paint: { b: 'water', c: PAINTS[12], w: 46, a: 85, ws: {} }, smudge: { w: 56, a: 70 }, shape: { c: INK[6], w: 5, kind: 'line' }, erase: { w: 16, mode: 'precise' }, tape: { c: '#ee9fb6', w: 46, pat: 'stripes' }, text: { c: INK[0], size: 34, font: 'Nunito' }, paper: { c: PAPERY[0], pat: 'dots', edge: 'torn', q: 40 }, ribbon: { c: CRAFT[0], k: 'r-satin', w: 34, ws: {} }, stamp: { c: INK[7], name: 'z-postmark', h: 120 }, bit: { c: CRAFT[0] } })) S[k] = { ...v, ...S[k] };
+for (const [k, v] of Object.entries({ pen: { c: INK[0], w: 5 }, fine: { c: INK[0], w: 4 }, hi: { c: HI[0], w: 30 }, paint: { b: 'water', c: PAINTS[12], w: 46, a: 85, ws: {} }, smudge: { w: 56, a: 70 }, shape: { c: INK[6], w: 5, kind: 'line' }, erase: { w: 16, mode: 'precise' }, tape: { c: '#ee9fb6', w: 46, pat: 'stripes' }, text: { c: INK[0], size: 34, font: 'Nunito' }, paper: { c: PAPERY[0], pat: 'dots', edge: 'torn', q: 40 }, ribbon: { c: CRAFT[0], k: 'r-satin', w: 34, ws: {} }, stamp: { c: INK[7], name: 'z-postmark', h: 120 }, bit: { c: CRAFT[0] }, flap: { c: PAPERY[3], pat: 'gingham', edge: 'straight', q: 40 }, stencil: { n: 'heart', back: 'paint' } })) S[k] = { ...v, ...S[k] };
 const keep = () => localStorage.setItem('tools', JSON.stringify(S));
 
 export let page = null;
 let W = 1000, H = 1400; // size of the open page: landscape swaps them
 const measure = () => { const s = size(page.meta), changed = s[0] !== W; [W, H] = s; return changed; };
 let V = { s: 1, x: 0, y: 0 }, dpr = 1, undo = [], redo = [], sel = null, act = null, batch = null, editing = null;
+let stencil = null;
 let needBase = false, needLive = false, raf = 0, cost = 0, snap = null, saveT = 0, unsaved = false, onChange = () => {};
 export const setHooks = f => onChange = f;
 
@@ -48,9 +51,11 @@ function frame() {
     live.style.mixBlendMode = act?.item && mixes(act.item) && page.meta.paper !== 'Night' ? 'multiply' : '';
     if (turn) { live.style.mixBlendMode = ''; return drawCurl(lg, turn.sheet, turn.under, turn.paper, turn.P, W, H); }
     if (act?.live) { lg.imageSmoothingQuality = 'high'; lg.drawImage(act.live.canvas, 0, 0, act.live.w, act.live.h); }
-    else if (act?.item) { lg.save(); lg.beginPath(); lg.rect(0, 0, W, H); lg.clip(); D.drawItem(lg, act.item, false); lg.restore(); }
+    else if (act?.item) { lg.save(); lg.beginPath(); lg.rect(0, 0, W, H); lg.clip(); D.drawItem(lg, stencil && act.item.t === 's' && !(act.item.k in RIBBONS) ? { ...act.item, cl: stencil } : act.item, false); lg.restore(); }
     if (act?.kind === 'erase' && act.at) { lg.strokeStyle = '#6d777c'; lg.lineWidth = 1.5 / V.s; lg.beginPath(); lg.arc(act.at[0], act.at[1], S.erase.w, 0, 7); lg.stroke(); }
     if (act?.kind === 'lasso') { lg.strokeStyle = '#1f6f68'; lg.lineWidth = 2 / V.s; lg.setLineDash([8 / V.s, 6 / V.s]); lg.beginPath(); act.path.forEach(p => lg.lineTo(...p)); lg.stroke(); lg.setLineDash([]); }
+    if (stencil && !turn) drawStencil(lg, stencil);
+    if (act?.kind === 'stencil' && act.cl) drawStencil(lg, act.cl);
     if (sel) drawSel();
   }
 }
@@ -90,10 +95,12 @@ export async function flush() {
   clearTimeout(saveT); if (!page || !unsaved) return; unsaved = false; const p = page;
   try { await db.save('p_' + p.id, p); } catch (e) { unsaved = true; toast('This page could not be saved. Check the free space on this device.'); }
 }
+const openNote = () => D.everything(page).find(i => i.flap && D.lifted.has(i.id));
+const tuck = n => { const f = openNote(); return f && D.under(f, n) ? { ...n, in: f.id } : n; };
 const newZ = () => Math.max(0, ...Object.values(page.items).map(i => i.z || 0)) + 1;
 function finish() { closeText(); if (act) endAct(true); drop(); }
-export async function open(p) { if (page) { finish(); await flush(); } turn = hold = null; page = p; measure(); undo = []; redo = []; sel = act = batch = null; toolbar(); resize(); onChange(); }
-export async function close() { finish(); await flush(); turn = hold = null; showArrows(false); page = null; }
+export async function open(p) { if (page) { finish(); await flush(); } turn = hold = stencil = null; D.lifted.clear(); page = p; measure(); undo = []; redo = []; sel = act = batch = null; toolbar(); resize(); onChange(); }
+export async function close() { finish(); await flush(); turn = hold = stencil = null; D.lifted.clear(); showArrows(false); page = null; }
 export const touchMeta = m => { const land = 'land' in m && !!m.land !== !!page.meta.land; finish(); if (land) { const r = D.reshape(page.items, page.meta, m.land, now); page.items = r.items; m = { ...m, fit: r.fit }; undo = []; redo = []; } page.meta = { ...page.meta, ...m, u: now(page.meta.u) }; persist(); if (measure()) fit(); paint(); onChange(); };
 db.bus.addEventListener('remote', e => {
   if (!page) return; const { name, data } = e.detail;
@@ -112,16 +119,18 @@ function follow(ids) {
   for (const m of all) if (m.t === 'm' && !got.has(m.id)) { const b = D.bounds(m), hits = all.filter(i => { if (i.t === 'm' || i.z >= m.z) return false; const q = D.bounds(i); if (q[0] > b[2] || q[2] < b[0] || q[1] > b[3] || q[3] < b[1]) return false; for (let k = 0; k < m.pts.length; k += 6) if (D.hit(i, m.pts[k], m.pts[k + 1], m.w / 2)) return true; return false; }); if (hits.length && hits.every(i => got.has(i.id))) add.push(m.id); }
   return [...ids, ...add];
 }
+// A flip-up note takes what is under it and stuck on it along.
+function withNotes(ids) { const got = new Set(ids); for (const id of ids) { const f = page.items[id]; if (f?.flap) for (const i of D.everything(page)) if (i.in === id || D.onFront(f, i)) got.add(i.id); } return [...got]; }
 function pick(ids) {
-  drop(); ids = ids.filter(i => page.items[i] && !page.items[i].d); if (!ids.some(i => page.items[i].t !== 'm')) return; ids = follow(ids); if (!ids.length) return;
+  drop(); ids = withNotes(ids.filter(i => page.items[i] && !page.items[i].d)); if (!ids.some(i => page.items[i].t !== 'm')) return; ids = follow(ids); if (!ids.length) return;
   const bs = ids.map(i => D.bounds(page.items[i])), box = [0, 1].map(k => Math.min(...bs.map(b => b[k]))).concat([2, 3].map(k => Math.max(...bs.map(b => b[k]))));
   sel = { ids: new Set(ids), box, m: ident(box) }; paint(); toolbar();
 }
 function bake() { const m = sel.m; if (m.s === 1 && !m.rot && !m.dx && !m.dy) return; const ids = [...sel.ids]; for (const id of ids) put(id, D.transform(page.items[id], m)); commit(); sel = null; pick(ids); }
 function drop() { if (sel) { sel = null; paint(); toolbar(); } }
-const each = f => { const ids = [...sel.ids]; let z = newZ(); D.sorted(page).filter(i => ids.includes(i.id)).forEach(i => f(i, z++)); commit(); paint(); };
+const each = f => { const ids = [...sel.ids]; let z = newZ(); D.everything(page).filter(i => ids.includes(i.id)).forEach(i => f(i, z++)); commit(); paint(); };
 const selActs = {
-  Duplicate() { const made = []; each((i, z) => { const n = D.transform({ ...i, id: uid(), z }, { cx: 0, cy: 0, s: 1, rot: 0, dx: 30, dy: 30 }); delete n.u; put(n.id, n); made.push(n.id); }); pick(made); },
+  Duplicate() { const made = [], ids = new Map([...sel.ids].map(i => [i, uid()])); each((i, z) => { const n = D.transform({ ...i, id: ids.get(i.id), z, ...(ids.has(i.in) ? { in: ids.get(i.in) } : {}) }, { cx: 0, cy: 0, s: 1, rot: 0, dx: 30, dy: 30 }); delete n.u; put(n.id, n); made.push(n.id); }); pick(made); },
   'To front'() { each((i, z) => put(i.id, { ...i, z })); }, 'To back'() { const lo = Math.min(...Object.values(page.items).map(i => i.z || 0)) - sel.ids.size - 1; let k = 0; each(i => put(i.id, { ...i, z: lo + k++ })); },
   Delete() { each(i => put(i.id, null)); drop(); }, Done() { drop(); }
 };
@@ -192,16 +201,22 @@ const r1 = v => Math.round(v * 10) / 10;
 const press = e => e.pointerType === 'pen' ? Math.round(Math.min(1, Math.max(.05, e.pressure || .5)) * 100) / 100 : .5;
 
 const startLive = () => liveSmudge(page, D.sorted(page), Math.min(1.5, Math.max(.75, V.s * dpr)));
+// The little tab on a flip-up note, if (x, y) is on one.
+function tabAt(x, y) { return D.sorted(page).reverse().find(f => { if (!f.flap) return false; const a = -(f.rot || 0), dx = x - f.x, dy = y - f.y, u = dx * Math.cos(a) - dy * Math.sin(a), v = dx * Math.sin(a) + dy * Math.cos(a), b = tabBox(f, D.lifted.has(f.id)), p = 8 / V.s; return u > b[0] - p && u < b[0] + b[2] + p && v > b[1] - p && v < b[1] + b[3] + p; }); }
+function flip(f) { closeText(); drop(); if (D.lifted.has(f.id)) D.lifted.delete(f.id); else { D.lifted.clear(); D.lifted.add(f.id); } forgetSmudges(); paint(); toolbar(); }
 function startAct(e) {
   const [x, y] = toPage(e), t = e.pointerType === 'touch' && S.finger === 'smudge' && !['select', 'text'].includes(S.tool) ? 'smudge' : S.tool, o = S[t]; closeText(true); showArrows(false);
+  const tab = t === 'erase' ? null : tabAt(x, y);
   act = { id: e.pointerId, t0: performance.now(), touch: e.pointerType === 'touch', x0: x, y0: y, sx: e.clientX, sy: e.clientY };
-  if (t === 'pen' || t === 'fine' || t === 'hi') act.item = { t: 's', k: t, c: o.c, w: o.w, pts: [r1(x), r1(y), press(e)] };
+  if (tab) { act.kind = 'tab'; act.note = tab; }
+  else if (t === 'pen' || t === 'fine' || t === 'hi') act.item = { t: 's', k: t, c: o.c, w: o.w, pts: [r1(x), r1(y), press(e)] };
   else if (t === 'smudge') { act.item = { t: 'm', w: o.w, a: o.a / 100, pts: [r1(x), r1(y), .5] }; act.live = startLive(); act.live.run(act.item); }
   else if (t === 'paint') act.item = { t: 's', k: o.b, c: o.c, w: o.w, a: o.a / 100, sd: 1 + Math.random() * 9998 | 0, pts: [r1(x), r1(y), press(e)] };
   else if (t === 'shape') act.item = { t: 's', k: 'shape', c: o.c, w: o.w, pts: [x, y, .5] };
   else if (t === 'tape') act.item = { t: 'w', c: o.c, w: o.w, pat: o.pat, pts: [x, y, x, y] };
   else if (t === 'ribbon') act.item = { t: 's', k: o.k, c: o.c, w: o.w, pts: [r1(x), r1(y), .5] };
-  else if (t === 'paper') act.item = { t: 'p', c: o.c, pat: o.pat, edge: o.edge, q: o.q, sd: 1 + Math.random() * 900 | 0, x, y, w: 1, h: 1, rot: 0 };
+  else if (t === 'stencil') act.kind = 'stencil';
+  else if (t === 'paper' || t === 'flap') act.item = { t: 'p', ...(t === 'flap' ? { flap: 1 } : {}), c: o.c, pat: o.pat, edge: o.edge, q: o.q, sd: 1 + Math.random() * 900 | 0, x, y, w: 1, h: 1, rot: 0 };
   else if (t === 'stamp') { const b = scrapBitmap(o.name, o.c); act.item = { t: 'k', name: o.name, c: o.c, ...(STAMPS[o.name][3] ? { tx: today() } : {}), x: r1(x), y: r1(y), h: o.h, w: o.h * b.width / b.height, rot: (Math.random() - .5) * .14 }; }
   else if (t === 'erase') { act.kind = 'erase'; begin(); eraseAt(x, y); }
   else if (t === 'text') act.kind = 'text';
@@ -227,6 +242,8 @@ function moveAct(e) {
     act.item = { ...it }; // new object, so the cached outline is rebuilt
   } else if (act.kind === 'erase') { const [a, b] = act.at, n = Math.ceil(Math.hypot(x - a, y - b) / (S.erase.w * .7)) || 1; for (let i = 1; i <= n; i++) eraseAt(a + (x - a) * i / n, b + (y - b) * i / n); }
   else if (act.kind === 'lasso') act.path.push([x, y]);
+  else if (act.kind === 'stencil') { const m = Math.max(Math.abs(x - act.x0), Math.abs(y - act.y0), 1); act.cl = { n: S.stencil.n, x: r1(act.x0 + Math.sign(x - act.x0 || 1) * m / 2), y: r1(act.y0 + Math.sign(y - act.y0 || 1) * m / 2), w: r1(m), h: r1(m) }; }
+  else if (act.kind === 'tab') ;
   else if (sel && act.kind !== 'text') {
     const m = sel.m;
     if (act.kind === 'move') { m.dx = x - act.x0; m.dy = y - act.y0; }
@@ -237,16 +254,18 @@ function moveAct(e) {
 }
 function endAct(ok, e) {
   const a = act; act = null; if (!a) return;
-  if (a.kind === 'erase') { if (ok) { if (a.wipe) { const n = { ...a.wipe, id: uid(), z: newZ() }; put(n.id, n); } commit(); } else { for (const [id, b] of batch || []) if (b) page.items[id] = b; else delete page.items[id]; batch = null; } return paint(); }
+  if (a.kind === 'erase') { if (ok) { if (a.wipe) { const n = tuck({ ...a.wipe, id: uid(), z: newZ() }); put(n.id, n); } commit(); } else { for (const [id, b] of batch || []) if (b) page.items[id] = b; else delete page.items[id]; batch = null; } return paint(); }
   if (sel && ['move', 'size', 'turn'].includes(a.kind)) { if (ok) bake(); else sel.m = ident(sel.box); return paint(false); }
   if (!ok) return paint(false);
+  if (a.kind === 'tab') { if ((a.far || 0) < 24) flip(a.note); return paint(false); }
+  if (a.kind === 'stencil') { stencil = (a.far || 0) < 12 ? { n: S.stencil.n, x: r1(a.x0), y: r1(a.y0), w: 320, h: 320 } : a.cl; if (stencil.w < 40) stencil = null; else { S.tool = ['pen', 'fine', 'hi', 'paint'].includes(S.stencil.back) ? S.stencil.back : 'paint'; keep(); toolbar(); } return paint(false); }
   if (a.kind === 'text') { if ((a.far || 0) < 12) textAt(a.x0, a.y0); return; }
   if (a.kind === 'lasso') { if ((a.far || 0) < 8) { const h = D.sorted(page).reverse().find(i => i.t !== 'm' && D.hit(i, a.x0, a.y0, 8 / V.s)); if (h) pick([h.id]); } else pick(lasso(a.path)); return paint(); }
   const it = a.item;
-  if (it.t === 'p') { if ((a.far || 0) < 12) Object.assign(it, { x: a.x0, y: a.y0, w: 300, h: 220 }); else if (Math.min(it.w, it.h) < 14) return paint(false); }
+  if (it.t === 'p') { if ((a.far || 0) < 12) Object.assign(it, { x: a.x0, y: a.y0, w: 300, h: 220 }); else if (Math.min(it.w, it.h) < (it.flap ? 60 : 14)) return paint(false); }
   if (it.t === 'm' && (a.far || 0) < 3) return paint(false);
   if ((it.t === 'w' && Math.hypot(it.pts[2] - it.pts[0], it.pts[3] - it.pts[1]) < 15) || (it.k === 'shape' && it.pts.length < 6)) return paint(false);
-  const done = { ...it, id: uid(), z: newZ() }; put(done.id, done); commit();
+  const done = tuck({ ...it, ...(stencil && it.t === 's' && !(it.k in RIBBONS) ? { cl: stencil } : {}), id: uid(), z: newZ() }); if (done.cl) { const b = D.bounds(done), c = done.cl; if (b[2] - b[0] <= 0 || b[3] - b[1] <= 0 || b[0] > c.x + c.w / 2 || b[2] < c.x - c.w / 2 || b[1] > c.y + c.h / 2 || b[3] < c.y - c.h / 2) return paint(false); } put(done.id, done); commit();
   if (!snap && !needBase && done.t !== 'm') { bg.setTransform(V.s * dpr, 0, 0, V.s * dpr, V.x * dpr, V.y * dpr); bg.save(); bg.beginPath(); bg.rect(0, 0, W, H); bg.clip(); D.drawItem(bg, done, page.meta.paper === 'Night'); bg.restore(); paint(false); } else paint();
 }
 function shape(x0, y0, x, y) {
@@ -260,9 +279,9 @@ function shape(x0, y0, x, y) {
 function eraseAt(x, y) {
   act.at = [x, y]; const r = S.erase.w; let hit = false;
   // On smudged paint the eraser becomes a layer of its own: rubbing out the lines underneath would change the smudge elsewhere.
-  if (S.erase.mode !== 'whole' && !act.wipe && Object.values(page.items).some(i => i.t === 'm' && !i.d && !i.er && D.hit(i, x, y, r))) { act.wipe = { t: 'm', er: 1, w: r * 2, pts: [] }; act.live = startLive(); }
+  if (S.erase.mode !== 'whole' && !act.wipe && D.sorted(page).some(i => i.t === 'm' && !i.d && !i.er && D.hit(i, x, y, r))) { act.wipe = { t: 'm', er: 1, w: r * 2, pts: [] }; act.live = startLive(); }
   if (act.wipe) { act.wipe.pts.push(r1(x), r1(y), .5); act.live.run(act.wipe); return paint(false); }
-  for (const it of Object.values(page.items)) {
+  for (const it of D.sorted(page)) {
     if (it.d || it.er || (it.t !== 's' && it.t !== 'w' && !(it.t === 'm' && S.erase.mode === 'whole'))) continue; const b = D.bounds(it); if (x < b[0] - r || x > b[2] + r || y < b[1] - r || y > b[3] + r) continue;
     if (S.erase.mode === 'whole' || it.t === 'w') { if (S.erase.mode === 'whole' && D.hit(it, x, y, r)) { put(it.id, null); hit = true; } continue; }
     if (isPaint(it)) { if (D.hit(it, x, y, r)) { act.rub ||= new Set(); put(it.id, rubOut(it, x, y, r, act.rub.has(it.id))); act.rub.add(it.id); hit = true; } continue; }
@@ -270,7 +289,7 @@ function eraseAt(x, y) {
     for (const pts of bits) { const n = { ...it, id: uid(), pts }; delete n.u; put(n.id, n); }
   }
   // Paper, stamps, stickers and photos come off in one piece.
-  if (S.erase.mode === 'whole' && !hit) { const it = D.sorted(page).reverse().find(i => (i.t === 'p' || (i.t === 'k' && isScrap(i.name))) && D.hit(i, x, y, 0)); if (it && !act.took) { put(it.id, null); hit = act.took = true; } }
+  if (S.erase.mode === 'whole' && !hit) { const it = D.sorted(page).reverse().find(i => (i.t === 'p' || (i.t === 'k' && isScrap(i.name))) && D.hit(i, x, y, 0)); if (it && !act.took) { for (const id of withNotes([it.id])) put(id, null); hit = act.took = true; } }
   if (hit) paint();
 }
 function startGesture() { if (cost > 12 && !snap) { const c = document.createElement('canvas'); c.width = base.width; c.height = base.height; c.getContext('2d').drawImage(base, 0, 0); snap = { c, V: { ...V } }; } }
@@ -290,6 +309,7 @@ stage.addEventListener('pointerdown', e => {
   if (e.pointerType === 'mouse') { if (e.button || act || hold) return; try { stage.setPointerCapture(e.pointerId); } catch {} const z = solo() ? 0 : corner(e); return z ? startHold(e, z) : startAct(e); }
   if (penDown || (penAt && performance.now() - penAt < 500) || (penAt && Math.max(e.width, e.height) > 70)) return ignored.add(e.pointerId);
   touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (touches.size === 1 && S.tool !== 'erase' && tabAt(...toPage(e))) return startAct(e);
   if (touches.size === 1) {
     const z = solo() ? 0 : corner(e), palm = penAt && Math.max(e.width, e.height) > 42;
     if (z && palm) { touches.delete(e.pointerId); return ignored.add(e.pointerId); }
@@ -335,16 +355,17 @@ function editText(it) {
 }
 function closeText() {
   if (!editing) return; const { it, a, id, top } = editing; editing = null; it.text = a.value.replace(/\s+$/, ''); a.remove(); scrollTo(0, 0);
-  if (!it.text) { if (id) { put(id, null); commit(); } } else { it.h = D.textHeight(it); it.y = top + it.h / 2; const old = id && page.items[id]; if (!old || ['text', 'c', 'size', 'font'].some(k => old[k] !== it[k])) { const n = { ...it, id: id || uid(), z: it.z || newZ() }; put(n.id, n); commit(); } }
+  if (!it.text) { if (id) { put(id, null); commit(); } } else { it.h = D.textHeight(it); it.y = top + it.h / 2; const old = id && page.items[id]; if (!old || ['text', 'c', 'size', 'font'].some(k => old[k] !== it[k])) { let n = { ...it, id: id || uid(), z: it.z || newZ() }; if (!id) n = tuck(n); put(n.id, n); commit(); } }
   paint(); toolbar();
 }
 
 // ---------- stickers and photos ----------
-function place(item) { const cx = (stage.clientWidth / 2 - V.x) / V.s, cy = (stage.clientHeight / 2 - V.y) / V.s; const n = { rot: 0, ...item, id: uid(), z: newZ(), x: Math.min(W - 60, Math.max(60, cx)), y: Math.min(H - 60, Math.max(60, cy)) }; put(n.id, n); commit(); S.tool = 'select'; pick([n.id]); toolbar(); }
+function place(item) { const f = openNote(), cx = f ? f.x : (stage.clientWidth / 2 - V.x) / V.s, cy = f ? f.y : (stage.clientHeight / 2 - V.y) / V.s; const n = tuck({ rot: 0, ...item, id: uid(), z: newZ(), x: Math.min(W - 60, Math.max(60, cx)), y: Math.min(H - 60, Math.max(60, cy)) }); put(n.id, n); commit(); S.tool = 'select'; pick([n.id]); toolbar(); }
 function stickerSheet() {
   const cell = n => { const c = el('canvas', { width: 160 * ratio(n), height: 160 }), go = () => { const b = stickerBitmap(n, go); if (b) c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); }; go(); return el('button', { type: 'button', class: 'stk', 'aria-label': wordOf(n)?.[0] || n, onclick: () => { d.close(); const w = wordOf(n); place({ t: 'k', name: n, h: w ? 52 : 130, w: (w ? 52 : 130) * ratio(n) }); } }, c); };
-  const tabs = el('div', { class: 'seg wrap' }), out = el('div', {}), all = [['Labels', WORD_NAMES], ...STICKER_GROUPS];
-  const show = name => { const [k, l] = all.find(a => a[0] === name) || all[1]; S.stickers = k; keep(); tabs.replaceChildren(...all.map(([n]) => btn(n, () => show(n), { on: n === k }))); out.className = 'stks' + (k === 'Labels' ? ' words' : ''); out.replaceChildren(...l.map(cell)); };
+  const tabs = el('div', { class: 'seg wrap' }), out = el('div', {}), all = [['Labels', WORD_NAMES], ...STICKER_GROUPS, ['My stickers', []]];
+  const show = name => { const [k, l] = all.find(a => a[0] === name) || all[1]; S.stickers = k; keep(); tabs.replaceChildren(...all.map(([n]) => btn(n, () => show(n), { on: n === k }))); out.className = 'stks' + (k === 'Labels' ? ' words' : ''); out.replaceChildren(...l.map(cell)); if (k === 'My stickers') own(); };
+  const own = async (removing = false) => { const l = await mine.list(); if (S.stickers !== 'My stickers') return; out.className = ''; if (!l.length) return out.replaceChildren(el('p', { class: 'hint' }, 'Nothing here yet. Select something you drew and choose Save as sticker, or select a photo and choose Cut out.')); out.replaceChildren(el('div', { class: 'stks', style: 'margin-top:14px' }, l.map((s, i) => el('button', { type: 'button', class: 'stk' + (removing ? ' gone' : ''), 'aria-label': (removing ? 'Remove my sticker ' : 'My sticker ') + (i + 1), onclick: async () => { if (removing) { await mine.hide(s); return own(true); } d.close(); placeMine(s); } }, el('img', { src: s.src, alt: '' })))), el('footer', {}, btn(removing ? 'Done' : 'Remove some', () => own(!removing)))); };
   const d = sheet('Stickers', tabs, out); show(S.stickers);
 }
 export async function addPhoto(file) {
@@ -366,7 +387,7 @@ export async function sharePicture() {
 }
 
 // ---------- scrapbook ----------
-const TABS = ['Paper', 'Ribbon and lace', 'Stamps', 'Clips and seals'];
+const TABS = ['Paper', 'Ribbon and lace', 'Stamps', 'Clips and seals', 'Flip-up notes', 'Stencils'];
 const papers = (o, choose) => el('div', { class: 'brushes tight' }, PAPER_PATTERNS.map(p => { const c = el('canvas', { width: 300, height: 170 }), g = c.getContext('2d'); g.translate(150, 85); D.drawItem(g, { t: 'p', c: o.c, pat: p, edge: 'straight', q: 40, sd: 3, x: 0, y: 0, w: 280, h: 150 }); return tile(c, title(p), p === o.pat, () => choose(p)); }));
 const edges = (o, choose) => el('div', { class: 'brushes tight' }, Object.entries(EDGES).map(([e, n]) => { const c = el('canvas', { width: 300, height: 170 }), g = c.getContext('2d'); g.translate(150, 85); D.drawItem(g, { t: 'p', c: o.c, pat: o.pat, edge: e, q: 40, sd: 3, x: 0, y: 0, w: 250, h: 146 }); return tile(c, n, e === o.edge, () => choose(e)); }));
 const tile = (c, name, on, go) => el('button', { type: 'button', 'aria-pressed': String(on), onclick: go }, c, el('span', {}, name));
@@ -381,13 +402,37 @@ function scrapSheet(tab) {
       'Ribbon and lace': () => [el('p', { class: 'hint' }, 'Pick one, then draw where it should go. It follows your line.'), colors('ribbon', CRAFT), el('div', { class: 'brushes' }, Object.entries(RIBBONS).map(([k, r]) => { const c = el('canvas', { width: 440, height: 150 }), g = c.getContext('2d'), pts = []; g.fillStyle = '#dfe9e6'; g.fillRect(0, 0, 440, 150); for (let i = 0; i <= 40; i++) pts.push(30 + i * 9.5, 75 + Math.sin(i / 6.4) * 26, .5); D.drawItem(g, { t: 's', k, c: S.ribbon.c, w: r[1] * 1.3, pts }); return tile(c, r[0], k === S.ribbon.k, () => { const o = S.ribbon; o.ws[o.k] = o.w; o.k = k; o.w = o.ws[k] || r[1]; d.close(); use('ribbon'); }); }))],
       Stamps: () => [el('p', { class: 'hint' }, 'Pick a stamp, then tap the page as many times as you like. Date stamps use today.'), colors('stamp', INK.slice(0, -1)), el('div', { class: 'brushes stamps' }, Object.entries(STAMPS).map(([n, v]) => tile(pic(n, S.stamp.c), v[0], n === S.stamp.name, () => { S.stamp.name = n; d.close(); use('stamp'); })))],
       'Clips and seals': () => [colors('bit', CRAFT), el('div', { class: 'brushes stamps' }, Object.entries(BITS).map(([n, v]) => tile(pic(n, S.bit.c), v[0], false, () => { d.close(); const b = scrapBitmap(n, S.bit.c), h = v[1] >= 2 ? 80 : 110; place({ t: 'k', name: n, c: S.bit.c, h, w: h * b.width / b.height }); })))]
+      ,'Flip-up notes': () => [el('p', { class: 'hint' }, 'Pick a paper, then drag on the page to make a note that lifts. Tap its tab to open it, then write, draw or put a photo inside. Tap the tab again to close it.'), colors('flap', PAPERY), el('h3', {}, 'Pattern'), papers(S.flap, p => { S.flap.pat = p; d.close(); use('flap'); })],
+      Stencils: () => { const go = n => { if (!['stencil', 'select', 'erase'].includes(S.tool)) S.stencil.back = S.tool; S.stencil.n = n; stencil = null; d.close(); use('stencil'); }; return [el('p', { class: 'hint' }, 'Pick a shape or letter, then drag on the page to lay it down. Pen and paint stay inside it until you take it off.'), el('div', { class: 'brushes tight' }, STENCILS.map(([n, t]) => { const c = el('canvas', { width: 200, height: 130 }); drawStencil(c.getContext('2d'), { n, x: 100, y: 65, w: 74, h: 74 }); return tile(c, t, n === S.stencil.n, () => go(n)); })), el('h3', {}, 'Letters and numbers'), el('div', { class: 'letters' }, LETTERS.map(l => btn(l, () => go('A:' + l), { on: S.stencil.n === 'A:' + l })))]; }
     }[name](); out.replaceChildren(...body);
   };
   const d = sheet('Scrapbook', tabs, out); show(S.scrapTab);
 }
 // Change something already on the page, keeping it selected.
-const swap = (it, v) => { const cur = page.items[it.id]; if (!cur || cur.d) return; put(it.id, { ...cur, ...v }); commit(); pick([it.id]); };
+const swap = (it, v) => { const cur = page.items[it.id]; if (!cur || cur.d) return; if (sel) drop(); put(it.id, { ...cur, ...v }); commit(); pick([it.id]); };
 function recolor(it) { const d = sheet('Color', swatches(it.t === 'p' ? PAPERY : CRAFT, it.c, (c, choosing) => { if (choosing) { clearTimeout(recolor.t); recolor.t = setTimeout(() => swap(it, { c }), 200); } else { swap(it, { c }); d.close(); } }, true)); d.classList.add('small'); }
+// ---------- her own stickers ----------
+function edgeSheet(src, done) { // choose with or without a white edge, then keep it
+  const pics = [true, false].map(e => mine.finish(src, e)); if (!pics[0]) return toast('There was nothing there to save.');
+  const d = sheet('Save as a sticker', el('div', { class: 'brushes' }, pics.map((c, i) => { const v = el('canvas', { width: 320, height: 260 }), g = v.getContext('2d'), k = Math.min(280 / c.width, 220 / c.height, 1.5); g.fillStyle = '#c3d8d1'; g.fillRect(0, 0, 320, 260); g.imageSmoothingQuality = 'high'; g.drawImage(c, 160 - c.width * k / 2, 130 - c.height * k / 2, c.width * k, c.height * k); return tile(v, i ? 'No edge' : 'White edge', false, async () => { d.close(); try { done(await mine.save(c)); } catch { toast('That sticker could not be saved. Check the free space on this device.'); } }); })));
+}
+const placeMine = s => { const k = Math.min(1, 260 / Math.max(s.w, s.h)); place({ t: 'i', st: 1, asset: s.id, w: s.w * k, h: s.h * k }); };
+function keepSelected() {
+  const b = sel.box, pad = 24, k = Math.min(2, 1400 / Math.max(b[2] - b[0] + pad * 2, b[3] - b[1] + pad * 2)), c = document.createElement('canvas'); c.width = Math.ceil((b[2] - b[0] + pad * 2) * k); c.height = Math.ceil((b[3] - b[1] + pad * 2) * k);
+  const g = c.getContext('2d', { willReadFrequently: true }), list = D.sorted(page).filter(i => sel.ids.has(i.id)); g.setTransform(k, 0, 0, k, (pad - b[0]) * k, (pad - b[1]) * k); if (list.some(i => i.t === 'm')) drawSmudged(g, page.meta, list, 'clear', () => {}); else for (const it of list) D.drawItem(g, it, page.meta.paper === 'Night');
+  edgeSheet(c, () => toast('Saved. Find it under Stickers, in My stickers.', 'Show me', () => { S.stickers = 'My stickers'; stickerSheet(); }));
+}
+function cutSheet(it) {
+  const img = D.picture(it.asset, () => {}); if (!img) return toast('That photo is still loading. Try again in a moment.');
+  const k = Math.min(1, 1100 / Math.max(img.naturalWidth, img.naturalHeight)), c = el('canvas', { width: Math.round(img.naturalWidth * k), height: Math.round(img.naturalHeight * k), class: 'cutter' }), g = c.getContext('2d'); let p = [], on = null;
+  const save = btn('Cut it out', () => { const o = document.createElement('canvas'); o.width = c.width; o.height = c.height; const q = o.getContext('2d', { willReadFrequently: true }); q.clip(loop()); q.drawImage(img, 0, 0, o.width, o.height); d.close(); edgeSheet(o, s => { placeMine(s); toast('Cut out and saved in My stickers.'); }); }, { class: 'primary', disabled: true });
+  const loop = () => { const q = new Path2D(), n = p.length, m = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (!n) return q; q.moveTo(...m(p[n - 1], p[0])); p.forEach((v, i) => q.quadraticCurveTo(...v, ...m(v, p[(i + 1) % n]))); q.closePath(); return q; };
+  const show = () => { g.drawImage(img, 0, 0, c.width, c.height); if (p.length < 2) return; const q = loop(); if (!on) { g.fillStyle = 'rgba(20,45,43,.55)'; g.fillRect(0, 0, c.width, c.height); g.save(); g.clip(q); g.drawImage(img, 0, 0, c.width, c.height); g.restore(); } g.lineWidth = Math.max(3, c.width / 180); g.strokeStyle = '#fff'; g.setLineDash([]); g.stroke(q); g.strokeStyle = '#1f6f68'; g.setLineDash([g.lineWidth * 3, g.lineWidth * 3]); g.stroke(q); g.setLineDash([]); };
+  const at = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
+  c.addEventListener('pointerdown', e => { if (on) return; e.preventDefault(); on = e.pointerId; try { c.setPointerCapture(on); } catch {} p = [at(e)]; show(); }); c.addEventListener('pointermove', e => { if (e.pointerId !== on) return; const v = at(e), l = p.at(-1); if (Math.hypot(v[0] - l[0], v[1] - l[1]) > c.width / 160) { p.push(v); show(); } });
+  const up = e => { if (e.pointerId !== on) return; on = null; const xs = p.map(v => v[0]), ys = p.map(v => v[1]); if (p.length < 6 || Math.max(...xs) - Math.min(...xs) < 20 || Math.max(...ys) - Math.min(...ys) < 20) p = []; save.disabled = !p.length; show(); }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+  const d = sheet('Cut out a sticker', el('p', { class: 'hint' }, 'Draw around the part you want. Draw again to start over.'), c, el('footer', {}, save)); show();
+}
 function repaper(it) { const d = sheet('Paper', el('h3', {}, 'Edge'), edges(it, edge => { swap(it, { edge }); d.close(); }), el('h3', {}, 'Pattern'), papers(it, pat => { swap(it, { pat }); d.close(); })); }
 function frameSheet(it) {
   const img = D.picture(it.asset, () => {}), ratio = img ? img.naturalWidth / img.naturalHeight : it.w / it.h;
@@ -425,10 +470,12 @@ export function toolbar() {
   const upd = (k, v, choosing) => { o[k] = v; if (editing) { editing.it[k] = v; editing.place(); if (!choosing) editing.a.focus(); } keep(); if (!choosing) toolbar(); };
   const dot = k => k === 'a' ? `--w:22px;opacity:${o.a / 100}` : `--w:${Math.min(26, Math.max(2, o[k] * (k === 'size' ? .3 : V.s)))}px`;
   const slider = (k, a, b, name) => { const i = el('i', { style: dot(k) }); kids.push(el('label', { class: 'rng' }, i, el('input', { type: 'range', min: a, max: b, value: o[k], 'aria-label': name, oninput: e => { o[k] = +e.target.value; i.style.cssText = dot(k); if (editing) { editing.it[k] = o[k]; editing.place(); } keep(); } }))); };
-  if (sel) { const one = sel.ids.size === 1 && page.items[[...sel.ids][0]]; if (one?.t === 't') kids.push(btn('Edit text', () => { drop(); S.tool = 'text'; editText(one); }, { class: 'act' })); if (one?.t === 'i') kids.push(btn('Frame', () => frameSheet(one), { class: 'act' })); if (one?.t === 'p') kids.push(btn('Paper', () => repaper(one), { class: 'act' })); if (one?.t === 'p' || (one?.t === 'k' && isScrap(one.name)) || one?.k in RIBBONS) kids.push(btn('Color', () => recolor(one), { class: 'act' })); for (const k in selActs) kids.push(btn(k, selActs[k], { class: 'act' })); }
+  if (sel) { const flaps = [...sel.ids].map(i => page.items[i]).filter(i => i.flap), one = sel.ids.size === 1 ? page.items[[...sel.ids][0]] : flaps.length === 1 && withNotes([flaps[0].id]).length === sel.ids.size ? flaps[0] : null; if (one?.t === 't') kids.push(btn('Edit text', () => { drop(); S.tool = 'text'; editText(one); }, { class: 'act' })); if (one?.t === 'i' && !one.st) kids.push(btn('Frame', () => frameSheet(one), { class: 'act' }), btn('Cut out', () => cutSheet(one), { class: 'act' })); if (one?.t === 'p') kids.push(btn('Paper', () => repaper(one), { class: 'act' })); if (one?.t === 'p' || (one?.t === 'k' && isScrap(one.name)) || one?.k in RIBBONS) kids.push(btn('Color', () => recolor(one), { class: 'act' })); for (const k in selActs) { if (k === 'Delete' && !one?.st) kids.push(btn('Save as sticker', keepSelected, { class: 'act' })); kids.push(btn(k, selActs[k], { class: 'act' })); } }
   else if (t === 'select') kids.push(el('span', { class: 'hint' }, 'Tap something, or circle a few things, to move them.'));
   else if (t === 'erase') { kids.push(seg(o, 'mode', [['precise', 'Just here'], ['whole', 'Whole line']])); slider('w', 6, 60, 'Eraser size'); }
   else if (t === 'smudge') { kids.push(el('span', { class: 'hint' }, 'Size')); slider('w', 10, 200, 'Smudge size'); kids.push(el('span', { class: 'hint' }, 'Strength')); slider('a', 10, 100, 'Smudge strength'); kids.push(btn('Finger always smudges', () => { S.finger = S.finger === 'smudge' ? 'draw' : 'smudge'; keep(); toolbar(); }, { on: S.finger === 'smudge' })); }
+  else if (t === 'flap') { kids.push(btn('Note: ' + title(o.pat), () => scrapSheet('Flip-up notes'))); kids.push(swatches(PAPERY, o.c, (c, choosing) => upd('c', c, choosing), true)); }
+  else if (t === 'stencil') kids.push(btn('Stencil: ' + stencilName(o.n), () => scrapSheet('Stencils')), el('span', { class: 'hint' }, 'Drag on the page to lay it down.'));
   else if (t === 'paper') { kids.push(btn('Paper: ' + title(o.pat), () => scrapSheet('Paper')), btn('Edge: ' + EDGES[o.edge], () => scrapSheet('Paper')), el('span', { class: 'hint' }, 'Pattern size')); slider('q', 16, 110, 'Pattern size'); kids.push(swatches(PAPERY, o.c, (c, choosing) => upd('c', c, choosing), true)); }
   else if (t === 'ribbon') { kids.push(btn(RIBBONS[o.k][0], () => scrapSheet('Ribbon and lace')), el('span', { class: 'hint' }, 'Width')); slider('w', 6, 110, 'Ribbon width'); kids.push(swatches(CRAFT, o.c, (c, choosing) => upd('c', c, choosing), true)); }
   else if (t === 'stamp') { kids.push(btn('Stamp: ' + STAMPS[o.name][0], () => scrapSheet('Stamps')), el('span', { class: 'hint' }, 'Size')); slider('h', 40, 420, 'Stamp size'); kids.push(swatches(INK.slice(0, -1), o.c, (c, choosing) => upd('c', c, choosing), true)); }
@@ -442,8 +489,10 @@ export function toolbar() {
     slider(t === 'text' ? 'size' : 'w', ...({ pen: [1, 24], fine: [1, 24], hi: [10, 70], shape: [1, 24], tape: [20, 110], text: [16, 110] }[t]), t === 'text' ? 'Text size' : 'Thickness');
     kids.push(swatches(t === 'hi' ? HI : t === 'tape' ? ['#ee9fb6', '#d9694f', '#e8b545', '#7fb894', '#7db5d6', '#a797d8', '#8a949c'] : INK, o.c, (c, choosing) => upd('c', c, choosing), true));
   }
+  if (stencil && !sel) kids.unshift(btn('Take stencil off', () => { stencil = null; toolbar(); paint(false); }, { class: 'primary' }));
+  const note = page && !sel && openNote(); if (note) kids.unshift(btn('Close note', () => flip(note), { class: 'primary' }));
   bar.replaceChildren(...kids);
-  document.querySelector('#toolrow').replaceChildren(...TOOLS.map(([k, n]) => btn(n, () => { closeText(); if (k === 'sticker') return stickerSheet(); if (k === 'scrap') return scrapSheet(); if (k === 'photo') return file.click(); if (act) endAct(true); drop(); S.tool = k; keep(); toolbar(); }, { icon: k, on: k === t || (k === 'scrap' && ['paper', 'ribbon', 'stamp'].includes(t)) })));
+  document.querySelector('#toolrow').replaceChildren(...TOOLS.map(([k, n]) => btn(n, () => { closeText(); if (k === 'sticker') return stickerSheet(); if (k === 'scrap') return scrapSheet(); if (k === 'photo') return file.click(); if (act) endAct(true); drop(); S.tool = k; keep(); toolbar(); }, { icon: k, on: k === t || (k === 'scrap' && ['paper', 'ribbon', 'stamp', 'flap', 'stencil'].includes(t)) })));
 }
 export const finger = () => S.finger;
 export const setFinger = v => { S.finger = v; keep(); };

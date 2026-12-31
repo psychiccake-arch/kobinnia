@@ -10,7 +10,7 @@ const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
 const tone = (c, k) => '#' + hex(c).map(v => Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k).toString(16).padStart(2, '0')).join('');
 
 // ---------- shapes for paper and photos ----------
-const heartPath = (p, w, h) => { const X = v => v * w, Y = v => v * h; p.moveTo(0, Y(.5)); p.bezierCurveTo(X(-.62), Y(.08), X(-.56), Y(-.5), X(-.25), Y(-.5)); p.bezierCurveTo(X(-.1), Y(-.5), X(-.02), Y(-.4), 0, Y(-.28)); p.bezierCurveTo(X(.02), Y(-.4), X(.1), Y(-.5), X(.25), Y(-.5)); p.bezierCurveTo(X(.56), Y(-.5), X(.62), Y(.08), 0, Y(.5)); p.closePath(); };
+export const heartPath = (p, w, h) => { const X = v => v * w, Y = v => v * h; p.moveTo(0, Y(.5)); p.bezierCurveTo(X(-.62), Y(.08), X(-.56), Y(-.5), X(-.25), Y(-.5)); p.bezierCurveTo(X(-.1), Y(-.5), X(-.02), Y(-.4), 0, Y(-.28)); p.bezierCurveTo(X(.02), Y(-.4), X(.1), Y(-.5), X(.25), Y(-.5)); p.bezierCurveTo(X(.56), Y(-.5), X(.62), Y(.08), 0, Y(.5)); p.closePath(); };
 // Walk around the box and call at(x, y, outward x, outward y, count) in even steps.
 function around(w, h, step, at) { let n = 0; for (const [x0, y0, dx, dy, len, ox, oy] of [[-w / 2, -h / 2, 1, 0, w, 0, -1], [w / 2, -h / 2, 0, 1, h, 1, 0], [w / 2, h / 2, -1, 0, w, 0, 1], [-w / 2, h / 2, 0, -1, h, -1, 0]]) { const c = Math.max(1, Math.round(len / step)), s = len / c; for (let i = 0; i < c; i++) at(x0 + dx * s * i, y0 + dy * s * i, ox, oy, n++, s, dx, dy); } }
 export const EDGES = { straight: 'Straight', torn: 'Torn', scallop: 'Scalloped', pinked: 'Zigzag', postage: 'Postage', rounded: 'Rounded', oval: 'Oval', tag: 'Tag', heart: 'Heart' };
@@ -56,6 +56,17 @@ export function drawPaper(g, it) { // already moved to its middle and turned
   g.save(); lift(g, Math.min(9, q * .2)); g.fillStyle = edge === 'torn' ? tone(c, .8) : c; g.fill(shape); flat(g);
   if (edge === 'torn') { g.clip(shape); const inner = outline(edge, w, h, q, sd + 3, Math.min(q * .1, w * .05, h * .05)); g.fillStyle = c; g.fill(inner); g.clip(inner); } else g.clip(shape);
   g.translate(-w / 2, -h / 2); (PATTERNS[it.pat] || PATTERNS.plain)(g, w, h, q, sd); g.restore();
+}
+
+// ---------- notes that flip up ----------
+const tabSize = it => { const k = it.q || 40; return [Math.min(it.w * .6, k * 2.4), Math.min(it.h * .3, k * .85)]; };
+export const tabBox = (it, open) => { const [w, h] = tabSize(it); return [-w / 2, open ? -it.h / 2 - h : it.h / 2 - h, w, h]; };
+export function drawFlap(g, it, open) {
+  const { w, h, q = 40 } = it, [tx, ty, tw, th] = tabBox(it, open), pull = up => { g.save(); lift(g, q * .1); g.fillStyle = 'rgba(255,255,255,.93)'; g.beginPath(); g.roundRect(tx, ty, tw, th, open ? [th / 2, th / 2, 0, 0] : [th / 2, th / 2, 0, 0]); g.fill(); g.restore(); g.strokeStyle = '#33404a'; g.lineWidth = q * .07; g.lineCap = g.lineJoin = 'round'; const s = th * .2 * (up ? -1 : 1), y = ty + th / 2; g.beginPath(); g.moveTo(-th * .32, y - s / 2); g.lineTo(0, y + s / 2); g.lineTo(th * .32, y - s / 2); g.stroke(); };
+  if (!open) { drawPaper(g, it); return pull(true); }
+  const card = outline(it.edge, w, h, q, it.sd); g.save(); lift(g, q * .1, .2); g.fillStyle = '#fffdf7'; g.fill(card); g.restore(); // the card underneath
+  const f = h * .3; g.save(); lift(g, q * .3, .35); g.fillStyle = tone(it.c, .45); g.beginPath(); g.moveTo(-w / 2, -h / 2); g.lineTo(-w * .54, -h / 2 - f); g.lineTo(w * .54, -h / 2 - f); g.lineTo(w / 2, -h / 2); g.closePath(); g.fill(); g.restore(); // the flap, folded back
+  g.fillStyle = 'rgba(0,0,0,.09)'; g.fillRect(-w / 2, -h / 2 - q * .06, w, q * .12); pull(false);
 }
 
 // ---------- photo frames ----------
