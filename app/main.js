@@ -166,5 +166,9 @@ fonts.init(); await library(); showSync(); sync.init(); navigator.storage?.persi
 document.body.dataset.ready = 1;
 if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller; const reg = await navigator.serviceWorker.register('sw.js').catch(() => null);
-  reg?.addEventListener('updatefound', () => { const w = reg.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed' && had) toast('A new version of Kobinnia is ready', 'Update', async () => { await ed.flush(); navigator.serviceWorker.addEventListener('controllerchange', () => location.reload()); w.postMessage('go'); }, 20000); }); });
+  const offer = w => toast('A new version of Kobinnia is ready', 'Update', async () => { await ed.flush(); navigator.serviceWorker.addEventListener('controllerchange', () => location.reload()); w.postMessage('go'); }, 60000);
+  if (reg?.waiting && had) offer(reg.waiting); // missed the message last time
+  reg?.addEventListener('updatefound', () => { const w = reg.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed' && had) offer(w); }); });
+  // A home screen app can stay open for days, so look again whenever she comes back to it.
+  let looked = Date.now(); document.addEventListener('visibilitychange', () => { if (document.hidden || !reg) return; if (reg.waiting) offer(reg.waiting); else if (Date.now() - looked > 6e4) { looked = Date.now(); reg.update().catch(() => {}); } });
 }

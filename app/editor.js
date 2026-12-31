@@ -230,14 +230,22 @@ function startAct(e) {
   paint(false);
 }
 // Holding still at the end of a line makes it straight. Until she lifts, moving the end aims it.
-const HOLD = 550, canStraighten = it => it?.t === 's' && it.k !== 'shape';
+// Real hands drift and tremble, so "still" means staying within a small circle, and the wiggles made while holding are ignored.
+const HOLD = 480, STILL = 11, canStraighten = it => it?.t === 's' && it.k !== 'shape';
 function watchHold(e) {
-  const a = act; if (!canStraighten(a.item) || a.straight) return; if (a.hx != null && Math.hypot(e.clientX - a.hx, e.clientY - a.hy) < 6) return;
-  a.hx = e.clientX; a.hy = e.clientY; clearTimeout(a.hold); a.hold = setTimeout(() => { if (act === a && nearlyStraight(a.item.pts)) { a.straight = 1; const p = a.item.pts; aim(a, p.at(-3), p.at(-2)); } }, HOLD);
+  const a = act; if (!canStraighten(a.item) || a.straight) return; const t = performance.now(); (a.trail ||= []).push([t, e.clientX, e.clientY]); while (a.trail.length > 2 && a.trail[1][0] < t - HOLD - 200) a.trail.shift();
+  a.hold ||= setInterval(() => {
+    if (act !== a || a.straight) return clearInterval(a.hold); const now = performance.now(), near = a.trail.filter(q => q[0] > now - HOLD), l = a.trail.at(-1); if (now - a.t0 < HOLD) return;
+    const before = a.trail.filter(q => q[0] <= now - HOLD).at(-1); if (!before) return; const all = [before, ...near], x = all.reduce((n, q) => n + q[1], 0) / all.length, y = all.reduce((n, q) => n + q[2], 0) / all.length;
+    if (all.some(q => Math.hypot(q[1] - x, q[2] - y) > STILL) || !nearlyStraight(a.item.pts)) return;
+    a.straight = 1; clearInterval(a.hold); aim(a, ...toPage({ clientX: l[1], clientY: l[2] }));
+  }, 60);
 }
-function nearlyStraight(p) { // a wobbly line counts, handwriting and curves do not
-  const n = p.length, x = p[0], y = p[1], dx = p[n - 3] - x, dy = p[n - 2] - y, d = Math.hypot(dx, dy); if (d * V.s < 50) return false; let len = 0, off = 0;
-  for (let i = 3; i < n; i += 3) { len += Math.hypot(p[i] - p[i - 3], p[i + 1] - p[i - 2]); off = Math.max(off, Math.abs((p[i] - x) * dy - (p[i + 1] - y) * dx) / d); } return len < d * 1.3 && off < d * .14 + 4 / V.s;
+function nearlyStraight(p) { // a wobbly or slightly bowed line counts, handwriting and real curves do not
+  const n = p.length, x = p[0], y = p[1], ex = p[n - 3], ey = p[n - 2], dx = ex - x, dy = ey - y, d = Math.hypot(dx, dy), u = 1 / V.s; if (d < 36 * u) return false;
+  let len = 0, off = 0, a = x, b = y, end = n; while (end > 3 && Math.hypot(p[end - 3] - ex, p[end - 2] - ey) < STILL * 1.6 * u) end -= 3; // leave out the part made while holding
+  for (let i = 3; i < end; i += 3) { const s = Math.hypot(p[i] - a, p[i + 1] - b); if (s < 7 * u) continue; len += s; a = p[i]; b = p[i + 1]; off = Math.max(off, Math.abs((a - x) * dy - (b - y) * dx) / d); }
+  return len + Math.hypot(ex - a, ey - b) < d * 1.32 + 8 * u && off < d * .2 + 5 * u;
 }
 function aim(a, x, y) {
   const p = a.item.pts, n = p.length / 3; a.press ??= Math.round(p.reduce((s, v, i) => s + (i % 3 === 2 ? v : 0), 0) / n * 100) / 100;
@@ -269,7 +277,7 @@ function moveAct(e) {
   act.far = Math.max(act.far || 0, far * V.s); if (it && it !== act.item) return paint(false); if (it?.k === 'shape' || it?.t === 'w') act.item = { ...it }; paint(false);
 }
 function endAct(ok, e) {
-  const a = act; act = null; if (!a) return; clearTimeout(a.hold);
+  const a = act; act = null; if (!a) return; clearInterval(a.hold);
   if (a.kind === 'erase') { if (ok) { if (a.wipe) { const n = tuck({ ...a.wipe, id: uid(), z: newZ() }); put(n.id, n); } commit(); } else { for (const [id, b] of batch || []) if (b) page.items[id] = b; else delete page.items[id]; batch = null; } return paint(); }
   if (sel && ['move', 'size', 'turn'].includes(a.kind)) { if (ok) bake(); else sel.m = ident(sel.box); return paint(false); }
   if (!ok) return paint(false);
