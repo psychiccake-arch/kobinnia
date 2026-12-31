@@ -151,6 +151,7 @@ function corner(e) {
   const r = stage.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, z = Math.min(64, W * V.s * .14), R = V.x + W * V.s, B = V.y + H * V.s;
   return y < B - z ? 0 : x > R - z ? 1 : x < V.x + z ? -1 : 0;
 }
+const solo = () => page.meta.tpl === 'cover'; // a cover has no pages to turn, so its corners are free to draw on
 const atFit = () => V.s <= Math.min((stage.clientWidth - 20) / W, (stage.clientHeight - 20) / H) * 1.03;
 const startHold = (e, zone) => hold = { id: e.pointerId, zone, x: e.clientX, y: e.clientY, lx: e.clientX, lt: performance.now(), v: 0 };
 function moveHold(e) {
@@ -255,13 +256,13 @@ stage.addEventListener('pointerdown', e => {
     if (!localStorage.getItem('penHint')) { localStorage.setItem('penHint', 1); toast('Pen found. Want fingers to move the page instead of drawing?', 'Yes', () => { S.finger = 'move'; keep(); toolbar(); }, 9000); }
     try { stage.setPointerCapture(e.pointerId); } catch {} if (act) endAct(true); return startAct(e);
   }
-  if (e.pointerType === 'mouse') { if (e.button || act || hold) return; try { stage.setPointerCapture(e.pointerId); } catch {} const z = corner(e); return z ? startHold(e, z) : startAct(e); }
+  if (e.pointerType === 'mouse') { if (e.button || act || hold) return; try { stage.setPointerCapture(e.pointerId); } catch {} const z = solo() ? 0 : corner(e); return z ? startHold(e, z) : startAct(e); }
   if (penDown || (penAt && performance.now() - penAt < 500) || (penAt && Math.max(e.width, e.height) > 70)) return ignored.add(e.pointerId);
   touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (touches.size === 1) {
-    const z = corner(e), palm = penAt && Math.max(e.width, e.height) > 42;
+    const z = solo() ? 0 : corner(e), palm = penAt && Math.max(e.width, e.height) > 42;
     if (z && palm) { touches.delete(e.pointerId); return ignored.add(e.pointerId); }
-    if (z || (S.finger === 'move' && S.tool !== 'text' && S.tool !== 'select')) return startHold(e, z);
+    if (z || (!solo() && S.finger === 'move' && S.tool !== 'text' && S.tool !== 'select')) return startHold(e, z);
   } else dropHold();
   if (touches.size === 1 && S.finger === 'draw') return startAct(e);
   if (touches.size === 1 && (S.tool === 'text' || S.tool === 'select')) return startAct(e);

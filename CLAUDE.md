@@ -7,7 +7,7 @@ Handwriting journal and planner web app (PWA) for one person, used on an iPad (A
 - `notes/`: Obsidian vault with the project notes.
 
 ## After every change
-1. Run the tests, in parallel: `editor`, `sync`, `fonts`, `turn`, `tour`, `offline`, `shots <folder>`.
+1. Run the tests, in parallel: `editor`, `sync`, `fonts`, `turn`, `tour`, `cover`, `offline`, `shots <folder>`.
 2. If any file in `app/` changed, bump `VERSION` in `app/sw.js`, or devices keep the old copy.
 3. Add an entry to `notes/Log.md`, and to `notes/Decisions.md` for a real decision.
 4. Commit and push. The user asked for this so nothing is lost.

@@ -101,7 +101,7 @@ export function drawItem(g, it, dark, redraw) {
 export const sorted = page => Object.values(page.items).filter(i => !i.d).sort((a, b) => a.z - b.z || (a.id < b.id ? -1 : 1));
 export function drawPage(g, page, skip, redraw) {
   g.save(); g.beginPath(); g.rect(0, 0, W, H); g.clip();
-  drawTemplate(g, page.meta);
+  drawTemplate(g, page.meta, redraw);
   const dark = isDark(page.meta.paper);
   for (const it of sorted(page)) if (!skip?.has(it.id)) drawItem(g, it, dark, redraw);
   g.restore();

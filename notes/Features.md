@@ -1,5 +1,5 @@
 # Features
-- Journals with 8 cover patterns in any color
+- Journals with 8 cover patterns in any color, or a cover she draws herself with all the page tools
 - Pressure-sensitive pen, fine liner, highlighter, two kinds of eraser
 - Shapes, washi tape, typed text in 5 fonts, photos, 39 picture stickers and 18 label stickers
 - Her own fonts: T tool, **Font**, **Add a font**

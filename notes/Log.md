@@ -8,3 +8,4 @@
 - Pages now turn like a book. Drag a bottom corner with a finger, or tap a corner for arrows that hide themselves. A palm resting there while the pen writes is ignored.
 - Added a first-time walkthrough: page turning, arrows, pencil or finger choice, tools and sync. It shows once per device.
 - Phones: hid the top-bar page arrows and fixed the journal list buttons running off the screen.
+- She can draw her own journal covers. Pick **Draw my own** when making or editing a journal.

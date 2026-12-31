@@ -1,4 +1,5 @@
 // Original page layouts, drawn in code. Page size is 1000 x 1400 units.
+import { drawCover } from './covers.js';
 export const W = 1000, H = 1400;
 export const PAPERS = { White: '#ffffff', Ivory: '#fbf7ec', Blush: '#fceff0', Mint: '#edf6f0', Sky: '#edf4fb', Lilac: '#f3effa', Kraft: '#e3d1b4', Night: '#23283a' };
 export const ACCENTS = ['#d9694f', '#d58a1f', '#4d8f6b', '#3b82a0', '#7a67b8', '#c2578a', '#5b6470'];
@@ -126,12 +127,14 @@ export const TEMPLATES = {
 };
 export const GROUPS = ['Calendars', 'Trackers', 'Lists', 'Journaling', 'Paper'];
 
-export function drawTemplate(g, meta) {
+export function drawTemplate(g, meta, redraw) {
+  if (meta.tpl === 'cover') { g.save(); drawCover(g, meta.opt, redraw); return g.restore(); }
   g.fillStyle = PAPERS[meta.paper] || '#fff'; g.fillRect(0, 0, W, H);
   const t = TEMPLATES[meta.tpl], n = new Date(), o = { y: n.getFullYear(), m: n.getMonth(), d: n.getDate(), ...meta.opt, paper: meta.paper, accent: meta.accent };
   if (t) { g.save(); t[2](kit(g, o)); g.restore(); }
 }
 export function pageLabel(meta) {
+  if (meta.tpl === 'cover') return 'Cover';
   const t = TEMPLATES[meta.tpl]; if (!t) return 'Page';
   const o = meta.opt || {};
   if (o.y == null || !t[3]) return t[0];

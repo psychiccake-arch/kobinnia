@@ -21,8 +21,11 @@ body[data-view=lib] #ed,body[data-view=ed] #lib{display:none}
 h1{font:38px/1.1 Pacifico,cursive;margin:0;color:var(--pine);padding:4px 0 8px}
 #shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:30px 26px;max-width:1200px}
 #shelf article{position:relative}
-.cover{display:flex;align-items:flex-start;width:100%;aspect-ratio:3/4;padding:18% 12% 0 16%;border:0;border-radius:5px 14px 14px 5px;background-size:cover;box-shadow:0 5px 14px rgba(25,60,56,.25)}
+.cover{display:flex;align-items:flex-start;width:100%;aspect-ratio:5/7;position:relative;overflow:hidden;padding:18% 12% 0 16%;border:0;border-radius:5px 14px 14px 5px;background-size:cover;box-shadow:0 5px 14px rgba(25,60,56,.25)}
 .cover span:not(.ic){display:block;width:100%;background:#fffdf8;color:#20302f;border-radius:4px;padding:8px 10px;font:17px/1.25 Lora,serif;text-align:center;overflow-wrap:anywhere}
+.cover canvas{position:absolute;inset:0;width:100%;height:100%}
+#edbar .done{display:none;padding:0 18px;margin-right:6px}[data-cover] #edbar .done{display:block}[data-cover] #edbar :is(#prev,#next,#pages,#plus){display:none}
+.form .chk{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px;color:var(--ink)}.chk input{width:22px;height:22px;accent-color:var(--pine)}[hidden]{display:none!important}
 .cover.new{flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:0;background:none;border:2px dashed #7f9a95;box-shadow:none;color:var(--pine);font-weight:700}
 .cover.small{width:150px;flex:none;align-self:flex-start}
 #shelf article>.flat{position:absolute;right:4px;bottom:4px;padding:0 10px;color:#fff;background:rgba(15,40,38,.55);border-radius:22px}
