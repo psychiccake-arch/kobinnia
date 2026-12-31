@@ -93,10 +93,13 @@ export const isColoring = tpl => tpl in COLORING;
 // The finished picture is turned into see-through lines and kept, so it is only worked out once per size.
 const kept = new Map();
 export function drawLines(g, tpl, W, H, dark) {
-  const m = g.getTransform(), s = Math.hypot(m.a, m.b), k = s < .25 ? .25 : s < .5 ? .5 : s < 1 ? 1 : s < 1.5 ? 1.5 : 2, key = [tpl, W, k, dark].join(); let c = kept.get(key);
+  const m = g.getTransform(), s = Math.hypot(m.a, m.b), k = s < .25 ? .25 : s < .5 ? .5 : s < 1 ? 1 : s < 1.5 ? 1.5 : 2, key = [tpl, W, k, dark].join(), clear = q => { const d = q.getImageData(0, 0, q.canvas.width, q.canvas.height), a = d.data, [r, gr, b] = dark ? [226, 232, 245] : [51, 64, 74]; for (let i = 0; i < a.length; i += 4) { a[i + 3] = 255 - a[i]; a[i] = r; a[i + 1] = gr; a[i + 2] = b; } q.putImageData(d, 0, 0); }, art = q => { q.lineJoin = q.lineCap = 'round'; ART[tpl.slice(6)][1](pen(q, '#000'), W, H); };
+  if (s > 2.2 && !m.b) { // a poster: drawn fresh for just this piece
+    const c = document.createElement('canvas'); c.width = g.canvas.width; c.height = g.canvas.height; const q = c.getContext('2d', { willReadFrequently: true }); q.fillStyle = '#fff'; q.fillRect(0, 0, c.width, c.height); q.setTransform(m); art(q); clear(q); g.save(); g.resetTransform(); g.drawImage(c, 0, 0); g.restore(); c.width = c.height = 0; return;
+  }
+  let c = kept.get(key);
   if (!c) {
-    c = document.createElement('canvas'); c.width = W * k; c.height = H * k; const q = c.getContext('2d', { willReadFrequently: true }); q.fillStyle = '#fff'; q.fillRect(0, 0, c.width, c.height); q.scale(k, k); q.lineJoin = q.lineCap = 'round'; ART[tpl.slice(6)][1](pen(q, '#000'), W, H);
-    const d = q.getImageData(0, 0, c.width, c.height), a = d.data, [r, gr, b] = dark ? [226, 232, 245] : [51, 64, 74]; for (let i = 0; i < a.length; i += 4) { a[i + 3] = 255 - a[i]; a[i] = r; a[i + 1] = gr; a[i + 2] = b; } q.putImageData(d, 0, 0);
+    c = document.createElement('canvas'); c.width = W * k; c.height = H * k; const q = c.getContext('2d', { willReadFrequently: true }); q.fillStyle = '#fff'; q.fillRect(0, 0, c.width, c.height); q.scale(k, k); art(q); clear(q);
   }
   kept.delete(key); kept.set(key, c); let big = 0; for (const [n, v] of [...kept].reverse()) { big += v.width * v.height; if (big > 14e6 && n !== key) { v.width = v.height = 0; kept.delete(n); } }
   g.save(); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, W, H); g.restore();

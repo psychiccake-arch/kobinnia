@@ -4,6 +4,7 @@ import { now } from './merge.js';
 import { TEMPLATES, MONTHS, pageLabel, weekStart } from './templates.js';
 import { thumb } from './draw.js';
 import { wordOf } from './stickers.js';
+import { locked } from './lock.js';
 import { el, btn, sheet, toast } from './ui.js';
 
 const named = j => j.title || 'Untitled journal';
@@ -19,7 +20,7 @@ export function words(p) { // everything on a page that can be searched
 }
 const plain = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 export async function search(openAt) {
-  const js = await db.journals(), by = new Map(js.map(j => [j.id, j])), all = (await db.allPages()).filter(p => !p.meta.del && by.has(p.jid)).map(p => ({ p, w: words(p) }));
+  const js = await db.journals(), by = new Map(js.map(j => [j.id, j])), all = (await db.allPages()).filter(p => !p.meta.del && by.has(p.jid) && !locked(by.get(p.jid))).map(p => ({ p, w: words(p) }));
   const thumbs = lazyThumbs(), out = el('div', { 'aria-live': 'polite' }), box = el('input', { type: 'text', class: 'wide', placeholder: 'Search', 'aria-label': 'Search', autocapitalize: 'off', oninput: () => show() });
   const hint = 'Finds words you typed, labels, bookmarks, page names and journal names. It cannot read handwriting.';
   const show = () => {
@@ -36,7 +37,7 @@ export async function search(openAt) {
 export async function bin(done) {
   const thumbs = lazyThumbs(), out = el('div'); let changed = false;
   const show = async () => {
-    const js = await db.allJournals(), by = new Map(js.map(j => [j.id, j])), books = js.filter(j => j.del).sort((a, b) => b.u - a.u), pages = (await db.allPages()).filter(p => p.meta.del && by.get(p.jid) && !by.get(p.jid).del).sort((a, b) => b.meta.u - a.meta.u), on = u => new Date(u).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+    const js = await db.allJournals(), by = new Map(js.map(j => [j.id, j])), books = js.filter(j => j.del).sort((a, b) => b.u - a.u), pages = (await db.allPages()).filter(p => p.meta.del && by.get(p.jid) && !by.get(p.jid).del && !locked(by.get(p.jid))).sort((a, b) => b.meta.u - a.meta.u), on = u => new Date(u).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
     if (!books.length && !pages.length) return out.replaceChildren(el('p', {}, 'Nothing deleted.'));
     out.replaceChildren(...[el('p', { class: 'hint' }, 'Tap something to bring it back.'), books.length && el('h3', {}, 'Journals'), books.length && el('div', { class: 'menu' }, books.map(j => btn(`${named(j)}, deleted ${on(j.u)}`, async () => { await db.save('j_' + j.id, { ...j, del: false, u: now(j.u) }); changed = true; toast(`${named(j)} is back`); show(); }))),
       pages.length && el('h3', {}, 'Pages'), pages.length && el('div', { class: 'thumbs' }, pages.slice(0, 200).map(p => el('button', { type: 'button', 'aria-label': `Bring back ${pageLabel(p.meta)} from ${named(by.get(p.jid))}`, onclick: async () => { await db.save('p_' + p.id, { ...p, meta: { ...p.meta, del: false, u: now(p.meta.u) } }); toast(`Page is back in ${named(by.get(p.jid))}`); show(); } }, thumbs.add(p), el('b', {}, named(by.get(p.jid))), el('span', {}, `${pageLabel(p.meta)}, deleted ${on(p.meta.u)}`))))].filter(Boolean));

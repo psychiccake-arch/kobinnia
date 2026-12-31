@@ -17,8 +17,12 @@
 - Recently deleted pages and journals can be brought back
 - Fill bucket: tap inside a shape, a calendar box or a coloring page
 - 9 original coloring pages. Paint never covers the lines
-- Save a journal as a PDF with its cover
+- Save a journal as a PDF with its cover, or one page as a poster up to 24 x 36 inches
 - Her own layouts, saved from any decorated page
+- Birthdays and dates: added once, shown on every calendar
+- A question to write about each day
+- On this day: pages from past years, and from 1 or 6 months ago
+- A passcode for any journal, with a recovery number
 - Shapes, washi tape in 20 patterns, typed text in 5 fonts, photos, 105 picture stickers in tabs and 36 label stickers
 - Her own fonts: T tool, **Font**, **Add a font**
 - Select, move, resize, turn, duplicate, undo and redo

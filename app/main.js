@@ -3,12 +3,15 @@ import * as sync from './sync.js';
 import { now, uid } from './merge.js';
 import { TEMPLATES, GROUPS, PAPERS, ACCENTS, pageLabel, weekStart } from './templates.js';
 import { cover, darkCover, COLORS, PATTERNS } from './covers.js';
-import { thumb, reshape } from './draw.js';
+import { thumb, reshape, textHeight } from './draw.js';
 import { el, btn, icon, sheet, toast, swatches } from './ui.js';
 import * as ed from './editor.js';
 import * as fonts from './fonts.js';
 import { tour, seen } from './tour.js';
-import { makePdf } from './pdf.js';
+import * as dates from './dates.js';
+import { locked, unlock, setLock, forget } from './lock.js';
+import * as daily from './daily.js';
+import { makePdf, SHEETS, isPoster } from './pdf.js';
 import { lazyThumbs, search, bin, pageFor, slotFor, dateName } from './find.js';
 
 const $ = s => document.querySelector(s), today = () => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth(), d: d.getDate() }; };
@@ -22,12 +25,30 @@ async function library() {
   const js = (await db.journals()).sort((a, b) => a.made - b.made);
   const arts = new Map(await Promise.all(js.filter(j => j.art).map(async j => [j.id, await db.get(coverName(j.id))])));
   const face = j => { const p = arts.get(j.id); if (!p) return j.title ? el('span', {}, j.title) : ''; const c = el('canvas'); thumb(c, p, 260); return c; };
-  const book = j => el('article', {}, el('button', { type: 'button', class: 'cover' + (j.land ? ' land' : ''), style: `background-image:${cover(j.color, j.pat, j.land)}`, onclick: () => openJournal(j), 'aria-label': 'Open ' + called(j) }, face(j)), j.fav && el('span', { class: 'fav', title: 'Favorite' }, icon('star')), btn('Edit ' + called(j), () => editJournal(j), { icon: 'more', class: 'flat' }));
+  const book = j => el('article', {}, el('button', { type: 'button', class: 'cover' + (j.land ? ' land' : ''), style: `background-image:${cover(j.color, j.pat, j.land)}`, onclick: () => openJournal(j), 'aria-label': 'Open ' + called(j) }, face(j)), j.lock && el('span', { class: 'fav shut', title: 'Has a passcode' }, icon('lock')), j.fav && el('span', { class: 'fav', title: 'Favorite' }, icon('star')), btn('Edit ' + called(j), () => editJournal(j), { icon: 'more', class: 'flat' }));
   const names = [...new Set(js.map(j => j.shelf).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })), first = l => [...l.filter(j => j.fav), ...l.filter(j => !j.fav)], loose = js.filter(j => !j.shelf);
-  $('#shelf').replaceChildren(...names.flatMap(n => [el('h2', {}, n), ...first(js.filter(j => j.shelf === n)).map(book)]), ...(names.length ? [el('h2', {}, 'Other journals')] : []), ...first(loose).map(book),
+  showToday(); $('#shelf').replaceChildren(...names.flatMap(n => [el('h2', {}, n), ...first(js.filter(j => j.shelf === n)).map(book)]), ...(names.length ? [el('h2', {}, 'Other journals')] : []), ...first(loose).map(book),
     el('article', {}, el('button', { type: 'button', class: 'cover new', onclick: () => editJournal() }, icon('plus'), 'New journal')));
 }
+// The strip above the journals: today's question, and pages from this day in the past.
+const strip = el('div', { id: 'today' }); $('#shelf').before(strip); let past = { day: 0, l: [] };
+const openAt = async (j, id) => { if (id) localStorage.setItem('at_' + j.id, id); await openJournal(j); };
+async function showToday() {
+  const day = new Date().toDateString(), draw = () => { const l = past.l.filter(x => !locked(x.j)); strip.replaceChildren(...[daily.showing() && el('button', { type: 'button', class: 'ask', onclick: () => ask() }, el('small', {}, "Today's question"), el('span', {}, daily.question())), l.length && el('button', { type: 'button', class: 'ask', onclick: () => daily.backSheet(l, openAt) }, el('small', {}, 'On this day'), el('span', {}, `${l.length === 1 ? 'A page' : l.length + ' pages'} from ${l[0].name}`))].filter(Boolean)); strip.hidden = !strip.children.length; };
+  draw(); if (past.day === day && Date.now() - past.at < 6e5) return; const l = await daily.lookBack(); past = { day, at: Date.now(), l }; if (!journal) draw();
+}
+function ask() { // a question becomes the heading of a new page
+  let skip = 0, q = daily.question(); const words = el('p', { class: 'question' }, q), here = journal && !journal.cover ? journal : null;
+  const write = async j => {
+    d.close(); if (!(await unlock(j))) return; await ed.flush(); const l = await db.pages(j.id), i = here ? l.findIndex(p => p.id === ed.page.id) : l.length - 1, a = l[i]?.meta.order ?? 0, b = l[i + 1]?.meta.order ?? a + 2, land = !!(here ? ed.page.meta.land : j.land), w = land ? 1260 : 860, p = make(j.id, (a + b) / 2, 'lined', {}, { land, ...(here ? { paper: ed.page.meta.paper } : {}) });
+    const t = { id: uid(), t: 't', text: q, c: p.meta.paper === 'Night' ? '#ffffff' : '#3557a8', size: 40, font: 'Caveat', w, x: land ? 700 : 500, rot: 0, z: 1, u: now() }; t.h = textHeight(t); t.y = 132 - t.h / 2; p.items[t.id] = t; await db.save('p_' + p.id, p); here ? reload(p.id) : openAt(j, p.id);
+  };
+  const pick = async () => { if (here) return write(here); const js = (await db.journals()).sort((a, b) => !!b.fav - !!a.fav || a.made - b.made); if (js.length === 1) return write(js[0]); if (!js.length) return words.textContent = 'Make a journal first, then come back to this question.'; body.replaceChildren(el('p', {}, 'Which journal?'), el('div', { class: 'menu' }, js.map(j => btn(called(j)[0].toUpperCase() + called(j).slice(1), () => write(j))))); };
+  const body = el('div', {}, words, el('label', { class: 'chk' }, el('input', { type: 'checkbox', checked: daily.showing(), onchange: e => { daily.setShowing(e.target.checked); if (!journal) showToday(); } }), 'Show a question above my journals'), el('footer', {}, btn('Another one', () => { q = daily.question(++skip); words.textContent = q; }), btn('Write about it', pick, { class: 'primary' }))), d = sheet("Today's question", body); d.classList.add('small');
+}
+const showDates = () => dates.datesSheet(() => { if (journal) ed.refresh(); });
 async function editJournal(j) {
+  if (j && !(await unlock(j))) return;
   const drawn = j && await db.get(coverName(j.id));
   const f = { title: j?.title || '', color: j?.color || COLORS[Math.random() * COLORS.length | 0], pat: j?.pat || 'leaves', land: !!j?.land, art: !!j?.art, plate: j?.plate !== false, shelf: j?.shelf || '', fav: !!j?.fav, kit: 'lined', year: today().m > 9 ? today().y + 1 : today().y };
   const name = el('input', { type: 'text', value: f.title, placeholder: 'Name (optional)', maxLength: 60, 'aria-label': 'Journal name', oninput: () => { f.title = name.value; draw(); } });
@@ -51,7 +72,7 @@ async function editJournal(j) {
   const place = [el('label', {}, 'Shelf', shelf), el('datalist', { id: 'shelves' }, others.map(o => el('option', { value: o }))), el('label', { class: 'chk' }, el('input', { type: 'checkbox', checked: f.fav, onchange: e => f.fav = e.target.checked }), 'Favorite: keep it first')];
   const d = sheet(j ? 'Edit journal' : 'New journal', el('div', { class: 'two' }, prev, el('div', { class: 'form' }, name, way, kind, own, cols, pats, ...place, !j && el('label', {}, 'Start with', kit), !j && el('label', {}, 'Planner year', year))),
     el('footer', {}, j && btn('Delete journal', async () => { d.close(); await db.save('j_' + j.id, { ...j, del: true, u: now(j.u) }); library(); toast(`Deleted ${j.title ? `"${j.title}"` : 'the journal'}`, 'Undo', async () => { const c = await db.get('j_' + j.id); await db.save('j_' + j.id, { ...c, del: false, u: now(c.u) }); library(); }, 10000); }, { class: 'danger' }),
-      redo, go));
+      j && btn(j.lock ? 'Change passcode' : 'Add a passcode', async () => { d.close(); setLock(await db.get('j_' + j.id), library); }), redo, go));
   async function save(paint) {
         const n = { ...j, shelf: f.shelf.trim(), fav: f.fav, id: j?.id || uid(), made: j?.made || Date.now(), title: f.title.trim(), color: f.color, pat: f.pat, art: f.art, plate: f.plate, land: f.land, u: now(j?.u) };
         const docs = [['j_' + n.id, n]]; if (!j) docs.push(...starter(n.id, f).map(p => ['p_' + p.id, p]));
@@ -82,6 +103,7 @@ async function openCover(j) {
 
 // ---------- pages ----------
 async function openJournal(j) {
+  if (!(await unlock(j))) return;
   journal = j; document.body.dataset.view = 'ed'; list = await db.pages(j.id);
   if (!list.length) { const p = make(j.id, 1, 'lined', {}, { land: !!j.land }); await db.save('p_' + p.id, p); list = [p]; }
   const last = localStorage.getItem('at_' + j.id); await go(Math.max(0, list.findIndex(p => p.id === last)));
@@ -156,22 +178,22 @@ function saveLayout() {
 }
 async function pdfSheet() {
   await ed.flush(); const j = journal, pages = await db.pages(j.id), drawn = await db.get(coverName(j.id)), used = pages.filter(p => Object.values(p.items).some(i => !i.d)), front = { meta: { order: 0, tpl: 'cover', land: !!j.land, opt: { color: j.color, pat: j.pat, title: j.art && j.plate === false ? '' : j.title } }, items: j.art && drawn ? drawn.items : {} };
-  let which = used.length && used.length < pages.length ? 'used' : 'all', stop = false, busy = false; const out = el('div'), name = (j.title.replace(/[^\p{L}\p{N} ,-]/gu, '').trim() || 'Journal') + '.pdf', mb = b => (b / 1048576).toFixed(b > 1e7 ? 0 : 1) + ' MB';
+  let which = used.length && used.length < pages.length ? 'used' : 'all', paper = 'book', stop = false, busy = false; const out = el('div'), name = (j.title.replace(/[^\p{L}\p{N} ,-]/gu, '').trim() || 'Journal') + '.pdf', mb = b => (b / 1048576).toFixed(b > 1e7 ? 0 : 1) + ' MB';
   const d = sheet('Save as PDF', out); d.classList.add('small'); d.addEventListener('close', () => stop = true);
-  const ask = () => out.replaceChildren(el('div', { class: 'menu' }, ...[['all', `Every page (${pages.length})`], ['used', `Only pages with something on them (${used.length})`]].filter(([k]) => k === 'all' || used.length).map(([k, l]) => btn(l, () => { which = k; ask(); }, { on: k === which }))), el('p', { class: 'hint' }, 'The cover goes first. The PDF is made on this device.'), el('footer', {}, btn('Make PDF', go, { class: 'primary' })));
+  const here = pages.find(p => p.id === ed.page.id), ask = () => { if (isPoster(paper)) which = 'this'; out.replaceChildren(el('div', { class: 'form' }, el('label', {}, 'Paper size', el('select', { onchange: e => { paper = e.target.value; ask(); } }, Object.entries(SHEETS).map(([k, v]) => el('option', { value: k, selected: k === paper }, v[0]))))), el('div', { class: 'menu', style: 'margin-top:14px' }, ...[['this', 'Just this page'], ...(isPoster(paper) ? [] : [['all', `Every page (${pages.length})`], ['used', `Only pages with something on them (${used.length})`]])].filter(([k]) => k !== 'used' || used.length).map(([k, l]) => btn(l, () => { which = k; ask(); }, { on: k === which }))), el('p', { class: 'hint' }, isPoster(paper) ? 'Made extra sharp for a print shop. Photos and paint may look a little softer that big.' : which === 'this' ? 'The PDF is made on this device.' : 'The cover goes first. The PDF is made on this device.'), el('footer', {}, btn('Make PDF', go, { class: 'primary' }))); };
   const go = async () => {
-    if (busy) return; busy = true; const l = [front, ...(which === 'all' ? pages : used)], bar = el('progress', { max: l.length, value: 0 }), say = el('p', { role: 'status' }, 'Starting'); out.replaceChildren(say, bar);
+    if (busy) return; busy = true; const l = which === 'this' ? [here] : [front, ...(which === 'all' ? pages : used)], bar = el('progress', { max: l.length, value: 0 }), say = el('p', { role: 'status' }, 'Starting'); out.replaceChildren(say, bar);
     try {
-      const b = await makePdf(l, j.title || 'Journal', i => { bar.value = i; say.textContent = `Page ${i + 1} of ${l.length}`; }, () => stop); if (!b) return; const f = new File([b], name, { type: 'application/pdf' }), can = navigator.canShare?.({ files: [f] });
+      const b = await makePdf(l, j.title || 'Journal', (i, part) => { bar.value = i + part; say.textContent = `Page ${i + 1} of ${l.length}`; }, () => stop, paper); if (!b) return; const f = new File([b], name, { type: 'application/pdf' }), can = navigator.canShare?.({ files: [f] });
       const save = () => { const a = el('a', { href: URL.createObjectURL(f), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
-      out.replaceChildren(el('p', {}, `Ready: ${l.length} pages, ${mb(b.size)}.`), can && el('p', { class: 'hint' }, 'On an iPad, tap Share, then Save to Files or Print.') || '', el('footer', {}, btn('Save PDF', save, { class: can ? '' : 'primary' }), can && btn('Share', async () => { try { await navigator.share({ files: [f] }); } catch (e) { if (e.name !== 'AbortError') toast("This device wouldn't open its share menu. Try Save PDF."); } }, { class: 'primary' })));
+      out.replaceChildren(el('p', {}, `Ready: ${l.length} ${l.length === 1 ? 'page' : 'pages'}, ${mb(b.size)}.`), can && el('p', { class: 'hint' }, 'On an iPad, tap Share, then Save to Files or Print.') || '', el('footer', {}, btn('Save PDF', save, { class: can ? '' : 'primary' }), can && btn('Share', async () => { try { await navigator.share({ files: [f] }); } catch (e) { if (e.name !== 'AbortError') toast("This device wouldn't open its share menu. Try Save PDF."); } }, { class: 'primary' })));
     } catch (e) { busy = false; out.replaceChildren(el('p', { class: 'err' }, 'The PDF could not be made. ' + (which === 'all' && used.length ? 'Try only the pages with something on them.' : e.message)), el('footer', {}, btn('Back', ask))); }
   }; ask();
 }
 function menu() {
   const p = ed.page, swap = async dir => { const a = list[at], b = list[at + dir], c = list[at + 2 * dir]; if (!b) return; ed.touchMeta({ order: c ? (b.meta.order + c.meta.order) / 2 : b.meta.order + dir }); await reload(a.id); };
   const it = (l, f, o) => btn(l, () => { d.close(); f(); }, o), MODES = { draw: ['Use fingers to draw too', 'Fingers draw now. Use two fingers to move or zoom.'], move: ['Use fingers to move the page (pen draws)', 'One finger now moves the page. Your pen draws.'], smudge: ['Use fingers to smudge (pen draws)', 'Fingers smudge now. Your pen draws. Use two fingers to move or zoom.'] };
-  const d = sheet('Page', el('div', { class: 'menu' }, ...Object.entries(MODES).filter(([k]) => k !== ed.finger()).map(([k, [l, m]]) => it(l, () => { ed.setFinger(k); ed.toolbar(); toast(m); })), it('How to use Kobinnia', () => tour(ed)), it('Fit page to screen', ed.fit), !journal.cover && it('Change layout, shape, paper or date', () => templates(true)), !journal.cover && it('Go to a date', askDate), !journal.cover && it(p.meta.mark ? 'Change bookmark' : 'Bookmark this page', bookmark), it('Share or save a picture', ed.sharePicture), ...(journal.cover ? [] : [
+  const d = sheet('Page', el('div', { class: 'menu' }, ...Object.entries(MODES).filter(([k]) => k !== ed.finger()).map(([k, [l, m]]) => it(l, () => { ed.setFinger(k); ed.toolbar(); toast(m); })), it('How to use Kobinnia', () => tour(ed)), it('Fit page to screen', ed.fit), !journal.cover && it('Change layout, shape, paper or date', () => templates(true)), !journal.cover && it('Go to a date', askDate), it('Birthdays and dates', showDates), !journal.cover && it("Today's question", ask), !journal.cover && it(p.meta.mark ? 'Change bookmark' : 'Bookmark this page', bookmark), it('Share or save a picture', ed.sharePicture), ...(journal.cover ? [] : [
     it('Save journal as PDF', pdfSheet), it('Save as my layout', saveLayout),
     it('Copy this page', async () => { await ed.flush(); const b = list[at + 1]?.meta.order ?? p.meta.order + 2, n = { id: uid(), jid: p.jid, meta: { ...p.meta, order: (p.meta.order + b) / 2, u: now() }, items: structuredClone(p.items) }; await db.save('p_' + n.id, n); reload(n.id); }),
     it('Move page earlier', () => swap(-1), { disabled: at < 1 }), it('Move page later', () => swap(1), { disabled: at >= list.length - 1 }),
@@ -207,8 +229,14 @@ async function syncSheet() {
 
 // ---------- start ----------
 const syncBtn = () => el('button', { type: 'button', class: 'sync', onclick: syncSheet }, icon('cloud'), el('b'));
-$('#lib header').append(el('div', { class: 'grow' }), btn('Find', () => search(async (j, id) => { if (id) localStorage.setItem('at_' + j.id, id); await openJournal(j); }), { icon: 'find' }), btn('Recently deleted', () => bin(library), { icon: 'bin' }), btn('How to use', () => tour(ed)), syncBtn());
+$('#lib header').append(el('div', { class: 'grow' }), btn('Find', () => search(openAt), { icon: 'find' }), btn('Birthdays and dates', showDates, { icon: 'cal' }), btn('Recently deleted', () => bin(library), { icon: 'bin' }), btn('How to use', () => tour(ed)), syncBtn());
 $('#edbar').append(btn('All journals', library, { icon: 'back' }), el('button', { type: 'button', id: 'where', onclick: overview }), el('div', { class: 'grow' }), ...[['undo', 'Undo', () => ed.doUndo()], ['redo', 'Redo', () => ed.doUndo(false)], ['prev', 'Previous page', () => ed.turnPage(-1), 'back'], ['next', 'Next page', () => ed.turnPage(1), 'next'], ['pages', 'All pages', overview], ['plus', 'Add a page', () => templates(false)], ['share', 'Share', () => ed.sharePicture()], ['more', 'Page options', menu]].map(([id, n, f, i]) => { const b = btn(n, f, { icon: i || id }); b.id = id; return b; }), btn('Done', library, { class: 'primary done' }), syncBtn());
+db.bus.addEventListener('remote', async e => { if (e.detail.name === 'p_dates') { await dates.load(); if (journal) ed.refresh(); } });
+// A journal with a passcode is covered while the app is in the background, and closes again after a minute away.
+let left = 0; document.addEventListener('visibilitychange', async () => {
+  if (document.hidden) { left = Date.now(); if (journal?.lock) document.body.dataset.away = 1; return; }
+  if (left && Date.now() - left > 6e4) { forget(); if (journal?.lock) { document.querySelectorAll('dialog').forEach(d => d.close()); await library(); } } delete document.body.dataset.away;
+});
 let rt; db.bus.addEventListener('remote', e => { clearTimeout(rt); rt = setTimeout(async () => {
   if (!journal) { if (!document.querySelector('dialog')) library(); return; }
   if (journal.cover) return;
@@ -216,7 +244,7 @@ let rt; db.bus.addEventListener('remote', e => { clearTimeout(rt); rt = setTimeo
   const i = fresh.findIndex(p => p.id === id); if (i < 0) return reload(id); fresh[i] = ed.page; list = fresh; at = i; showMarks(); ed.setFinger(ed.finger()); $('#where small').textContent = `${at + 1} of ${list.length}`; $('#prev').disabled = at < 1; $('#next').disabled = at >= list.length - 1;
 }, 400); });
 await Promise.all(['400 20px Nunito', '700 20px Nunito', '20px "Patrick Hand"', '20px Caveat', '20px Lora', '20px Pacifico'].map(f => document.fonts.load(f).catch(() => {})));
-fonts.init(); await library(); showSync(); sync.init(); navigator.storage?.persist?.();
+fonts.init(); await dates.load(); await library(); showSync(); sync.init(); navigator.storage?.persist?.();
 document.body.dataset.ready = 1;
 if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller; const reg = await navigator.serviceWorker.register('sw.js').catch(() => null);

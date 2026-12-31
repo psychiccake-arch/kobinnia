@@ -103,6 +103,7 @@ const tuck = n => { const f = openNote(); return f && D.under(f, n) ? { ...n, in
 const newZ = () => Math.max(0, ...Object.values(page.items).map(i => i.z || 0)) + 1;
 function finish() { closeText(); if (act) endAct(true); drop(); }
 export async function open(p) { if (page) { finish(); await flush(); } turn = hold = stencil = null; D.lifted.clear(); page = p; measure(); undo = []; redo = []; sel = act = batch = null; toolbar(); resize(); onChange(); }
+export const refresh = () => paint();
 export async function close() { finish(); await flush(); turn = hold = stencil = null; D.lifted.clear(); showArrows(false); page = null; }
 export const touchMeta = m => { const land = 'land' in m && !!m.land !== !!page.meta.land; finish(); if (land) { const r = D.reshape(page.items, page.meta, m.land, now); page.items = r.items; m = { ...m, fit: r.fit }; undo = []; redo = []; } page.meta = { ...page.meta, ...m, u: now(page.meta.u) }; persist(); if (measure()) fit(); paint(); onChange(); };
 db.bus.addEventListener('remote', e => {
