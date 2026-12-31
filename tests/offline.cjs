@@ -1,0 +1,7 @@
+const { run, ok, journal, ptr, line, items } = require('./lib.cjs');
+run('offline', async s => {
+  const p = await s.device(); await p.evaluate(() => navigator.serviceWorker.ready); await p.reload(); await p.waitForSelector('body[data-ready]'); await journal(p); await ptr(p, line('pen', 1, [[100, 100], [200, 200]])); await items(p);
+  await p.context().setOffline(true); await p.reload(); await p.waitForSelector('body[data-ready]'); await p.click('[aria-label="Open Trip"]'); await p.waitForTimeout(300); ok((await items(p)).length === 1, 'opens and shows notes with no internet');
+  const speed = await p.evaluate(async () => { const d = await import('./draw.js'), items = {}; for (let i = 0; i < 1500; i++) { const pts = [], x = Math.random() * 900, y = Math.random() * 1300; for (let k = 0; k < 40; k++) pts.push(x + k * 2, y + Math.sin(k / 3) * 20, .5); items[i] = { id: '' + i, z: i, t: 's', k: 'pen', c: '#222', w: 5, pts }; } const c = document.createElement('canvas'); c.width = 1500; c.height = 2100; const g = c.getContext('2d'), pg = { meta: { tpl: 'month', paper: 'White' }, items }; const t0 = performance.now(); d.drawPage(g, pg); g.getImageData(0, 0, 1, 1); const t1 = performance.now(); d.drawPage(g, pg); g.getImageData(0, 0, 1, 1); return [t1 - t0, performance.now() - t1].map(Math.round); });
+  console.log('     very full page (1500 strokes) first/next draw ms:', speed.join(' / '));
+});

@@ -1,0 +1,139 @@
+import * as db from './store.js';
+import * as sync from './sync.js';
+import { now, uid } from './merge.js';
+import { TEMPLATES, GROUPS, PAPERS, ACCENTS, pageLabel, weekStart } from './templates.js';
+import { cover, COLORS, PATTERNS } from './covers.js';
+import { thumb } from './draw.js';
+import { el, btn, icon, sheet, toast, swatches } from './ui.js';
+import * as ed from './editor.js';
+
+const $ = s => document.querySelector(s), today = () => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth(), d: d.getDate() }; };
+let journal = null, list = [], at = 0;
+
+// ---------- library ----------
+async function library() {
+  await ed.close(); journal = null; document.body.dataset.view = 'lib';
+  const js = (await db.journals()).sort((a, b) => a.made - b.made);
+  $('#shelf').replaceChildren(...js.map(j => el('article', {}, el('button', { type: 'button', class: 'cover', style: `background-image:${cover(j.color, j.pat)}`, onclick: () => openJournal(j), 'aria-label': 'Open ' + j.title }, el('span', {}, j.title)), btn('Edit ' + j.title, () => editJournal(j), { icon: 'more', class: 'flat' }))),
+    el('article', {}, el('button', { type: 'button', class: 'cover new', onclick: () => editJournal() }, icon('plus'), 'New journal')));
+}
+function editJournal(j) {
+  const f = { title: j?.title || '', color: j?.color || COLORS[Math.random() * COLORS.length | 0], pat: j?.pat || 'leaves', kit: 'lined', year: today().m > 9 ? today().y + 1 : today().y };
+  const name = el('input', { type: 'text', value: f.title, placeholder: 'Name', maxLength: 60, 'aria-label': 'Journal name', oninput: () => { f.title = name.value; draw(); } });
+  const prev = el('div', { class: 'cover small' }, el('span')), cols = el('div'), pats = el('div', { class: 'seg wrap' });
+  const draw = () => {
+    prev.style.backgroundImage = cover(f.color, f.pat); prev.firstChild.textContent = f.title || 'My journal';
+    cols.replaceChildren(swatches(COLORS, f.color, c => { f.color = c; draw(); }, true));
+    pats.replaceChildren(...PATTERNS.map(p => btn(p[0].toUpperCase() + p.slice(1), () => { f.pat = p; draw(); }, { on: p === f.pat })));
+  };
+  const kit = el('select', { onchange: e => f.kit = e.target.value }, [['lined', 'Lined notebook'], ['dots', 'Dot grid notebook'], ['blank', 'Blank notebook'], ['planner', 'Year planner: year + 12 months'], ['weeks', 'Full planner: year, months + every week']].map(([v, l]) => el('option', { value: v }, l)));
+  const year = el('input', { type: 'number', value: f.year, min: 1950, max: 2200, oninput: e => f.year = +e.target.value });
+  const d = sheet(j ? 'Edit journal' : 'New journal', el('div', { class: 'two' }, prev, el('div', { class: 'form' }, name, cols, pats, !j && el('label', {}, 'Start with', kit), !j && el('label', {}, 'Planner year', year))),
+    el('footer', {}, j && btn('Delete journal', async () => { d.close(); await db.save('j_' + j.id, { ...j, del: true, u: now(j.u) }); library(); toast(`Deleted "${j.title}"`, 'Undo', async () => { const c = await db.get('j_' + j.id); await db.save('j_' + j.id, { ...c, del: false, u: now(c.u) }); library(); }, 10000); }, { class: 'danger' }),
+      btn(j ? 'Save' : 'Create journal', async () => {
+        const n = { id: j?.id || uid(), made: j?.made || Date.now(), title: f.title.trim() || 'My journal', color: f.color, pat: f.pat, u: now(j?.u) };
+        const docs = [['j_' + n.id, n]]; if (!j) docs.push(...starter(n.id, f).map(p => ['p_' + p.id, p]));
+        await db.saveMany(docs); d.close(); j ? library() : openJournal(n);
+      }, { class: 'primary' })));
+  draw();
+}
+const mk = (jid, order, tpl, opt = {}, look = {}) => ({ id: uid(), jid, meta: { order, tpl, paper: 'White', accent: ACCENTS[2], ...look, opt: { ...today(), ...opt }, u: now() }, items: {} });
+function starter(jid, f) {
+  if (f.kit !== 'planner' && f.kit !== 'weeks') return [mk(jid, 1, f.kit)];
+  const y = Math.min(2200, Math.max(1950, f.year || today().y)), out = [mk(jid, 1, 'year', { y, m: 0, d: 1 })]; let w = weekStart({ y, m: 0, d: 1 });
+  for (let m = 0; m < 12; m++) {
+    out.push(mk(jid, out.length + 1, 'month', { y, m, d: 1 }, { accent: ACCENTS[m % 6] }));
+    if (f.kit === 'weeks') while (w.getFullYear() < y || (w.getFullYear() === y && w.getMonth() <= m)) { out.push(mk(jid, out.length + 1, 'week', { y: w.getFullYear(), m: w.getMonth(), d: w.getDate() }, { accent: ACCENTS[m % 6] })); w = new Date(w.getFullYear(), w.getMonth(), w.getDate() + 7); }
+  }
+  return out;
+}
+
+// ---------- pages ----------
+async function openJournal(j) {
+  journal = j; document.body.dataset.view = 'ed'; list = await db.pages(j.id);
+  if (!list.length) { const p = mk(j.id, 1, 'lined'); await db.save('p_' + p.id, p); list = [p]; }
+  const last = localStorage.getItem('at_' + j.id); await go(Math.max(0, list.findIndex(p => p.id === last)));
+}
+async function go(i) { at = Math.max(0, Math.min(list.length - 1, i)); localStorage.setItem('at_' + journal.id, list[at].id); await ed.open(list[at]); }
+const reload = async id => { await ed.flush(); list = await db.pages(journal.id); if (!list.length) return openJournal(journal); const i = list.findIndex(p => p.id === id); await go(i < 0 ? at : i); };
+ed.setHooks(() => {
+  if (!ed.page) return; const c = ed.can(); $('#undo').disabled = !c.undo; $('#redo').disabled = !c.redo; $('#prev').disabled = at < 1; $('#next').disabled = at >= list.length - 1;
+  $('#where').replaceChildren(el('b', {}, pageLabel(ed.page.meta)), el('small', {}, `${at + 1} of ${list.length}`));
+});
+async function overview() {
+  await ed.flush(); list = await db.pages(journal.id); const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); thumb(e.target, list[e.target.dataset.i], 150); } }), { rootMargin: '300px' });
+  const d = sheet(journal.title, el('div', { class: 'thumbs' }, list.map((p, i) => { const c = el('canvas'); c.dataset.i = i; io.observe(c); return el('button', { type: 'button', 'aria-current': i === at ? 'page' : null, onclick: () => { d.close(); go(i); } }, c, el('span', {}, pageLabel(p.meta))); })));
+  d.addEventListener('close', () => io.disconnect()); d.querySelector('[aria-current]')?.scrollIntoView({ block: 'center' });
+}
+function templates(change) {
+  const m = ed.page.meta, o = { ...today(), mon: m.opt?.mon || false, ...(change ? m.opt : {}) }, look = { paper: m.paper, accent: m.accent }; let n = 1;
+  const pad = v => String(v).padStart(2, '0'), out = el('div'), ctl = el('div', { class: 'ctl' });
+  const choose = async tpl => {
+    d.close(); if (change) return ed.touchMeta({ tpl, ...look, opt: o });
+    await ed.flush(); list = await db.pages(journal.id); const a = list[at]?.meta.order ?? 0, b = list[at + 1]?.meta.order ?? a + n + 1, unit = TEMPLATES[tpl][3], made = [];
+    for (let k = 0; k < n; k++) { const t = unit === 'year' ? new Date(o.y + k, 0, 1) : unit === 'month' ? new Date(o.y, o.m + k, 1) : unit ? new Date(o.y, o.m, o.d + k * (unit === 'week' ? 7 : 1)) : new Date(o.y, o.m, o.d); made.push(mk(journal.id, a + (b - a) * (k + 1) / (n + 1), tpl, { ...o, y: t.getFullYear(), m: t.getMonth(), d: t.getDate() }, look)); }
+    await db.saveMany(made.map(p => ['p_' + p.id, p])); reload(made[0].id);
+  };
+  const draw = () => {
+    ctl.replaceChildren(
+      el('label', {}, 'Date for calendars', el('input', { type: 'date', value: `${o.y}-${pad(o.m + 1)}-${pad(o.d)}`, onchange: e => { const [y, mo, da] = e.target.value.split('-').map(Number); if (y > 1900) { Object.assign(o, { y, m: mo - 1, d: da }); draw(); } } })),
+      el('label', {}, 'Week starts', el('select', { onchange: e => { o.mon = e.target.value === '1'; draw(); } }, el('option', { value: 0 }, 'Sunday'), el('option', { value: 1, selected: o.mon }, 'Monday'))),
+      !change && el('label', {}, 'How many', el('input', { type: 'number', min: 1, max: 53, value: n, onchange: e => n = Math.min(53, Math.max(1, e.target.value | 0)) })),
+      el('div', { class: 'lab' }, 'Paper', swatches(Object.values(PAPERS), PAPERS[look.paper], c => { look.paper = Object.keys(PAPERS).find(k => PAPERS[k] === c); draw(); })),
+      el('div', { class: 'lab' }, 'Accent', swatches(ACCENTS, look.accent, c => { look.accent = c; draw(); })));
+    out.replaceChildren(...GROUPS.flatMap(g => [el('h3', {}, g), el('div', { class: 'thumbs' }, Object.entries(TEMPLATES).filter(([, t]) => t[1] === g).map(([k, t]) => { const c = el('canvas'); thumb(c, { meta: { tpl: k, ...look, opt: o }, items: {} }, 150); return el('button', { type: 'button', onclick: () => choose(k) }, c, el('span', {}, t[0])); }))]));
+  };
+  const d = sheet(change ? 'Change this page' : 'Add a page', ctl, out); draw();
+}
+function menu() {
+  const p = ed.page, swap = async dir => { const a = list[at], b = list[at + dir], c = list[at + 2 * dir]; if (!b) return; ed.touchMeta({ order: c ? (b.meta.order + c.meta.order) / 2 : b.meta.order + dir }); await reload(a.id); };
+  const it = (l, f, o) => btn(l, () => { d.close(); f(); }, o), other = ed.finger() === 'draw' ? 'move' : 'draw';
+  const d = sheet('Page', el('div', { class: 'menu' }, it(other === 'move' ? 'Use fingers to move the page (pen draws)' : 'Use fingers to draw too', () => { ed.setFinger(other); toast(other === 'move' ? 'One finger now moves the page. Your pen draws.' : 'Fingers draw now. Use two fingers to move or zoom.'); }), it('Fit page to screen', ed.fit), it('Change layout, paper or date', () => templates(true)), it('Share or save as picture', ed.sharePicture),
+    it('Copy this page', async () => { await ed.flush(); const b = list[at + 1]?.meta.order ?? p.meta.order + 2, n = { id: uid(), jid: p.jid, meta: { ...p.meta, order: (p.meta.order + b) / 2, u: now() }, items: structuredClone(p.items) }; await db.save('p_' + n.id, n); reload(n.id); }),
+    it('Move page earlier', () => swap(-1), { disabled: at < 1 }), it('Move page later', () => swap(1), { disabled: at >= list.length - 1 }),
+    it('Delete page', async () => { ed.touchMeta({ del: true }); await reload(''); toast('Page deleted', 'Undo', async () => { const c = await db.get('p_' + p.id); await db.save('p_' + p.id, { ...c, meta: { ...c.meta, del: false, u: now(c.meta.u) } }); if (journal?.id === p.jid) reload(p.id); }, 10000); }, { class: 'danger' })));
+}
+
+// ---------- sync ----------
+const LABEL = { off: 'Set up sync', wait: 'Syncing', busy: 'Syncing', ok: 'Synced', offline: 'Offline, saved here', error: 'Sync problem' };
+const showSync = () => document.querySelectorAll('.sync').forEach(b => { b.dataset.s = sync.state.status; b.querySelector('b').textContent = LABEL[sync.state.status]; });
+db.bus.addEventListener('sync', showSync);
+let scriptText = ''; const copy = async (t, msg) => { try { await navigator.clipboard.writeText(t); toast(msg); } catch { sheet('Copy this', el('textarea', { class: 'raw', value: t, readOnly: true, onfocus: e => e.target.select() })); } };
+async function syncSheet() {
+  const c = sync.config();
+  if (c) {
+    const d = sheet('Google Drive sync', el('p', {}, sync.state.status === 'error' ? sync.state.error : sync.state.at ? 'Last synced at ' + new Date(sync.state.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '. Journals are in the Kobinnia folder in Google Drive.' : LABEL[sync.state.status]),
+      el('p', {}, 'To add another device, copy the connection code here and paste it into Kobinnia there. Treat it like a password: anyone who has it can read the journals.'),
+      el('footer', {}, btn('Disconnect this device', async () => { d.close(); await sync.disconnect(); toast('Disconnected. Your journals are still on this device and in Drive.'); }, { class: 'danger' }), btn('Sync now', () => { d.close(); sync.now(); }), btn('Copy connection code', () => copy(sync.codeFor(c), 'Connection code copied'), { class: 'primary' })));
+    return;
+  }
+  let key = await db.kvGet('newkey'); if (!key) { key = uid() + uid(); await db.kvSet('newkey', key); }
+  try { scriptText ||= await (await fetch('Code.gs.txt')).text(); } catch { return toast('Connect to the internet to set up sync.'); }
+  const err = el('p', { class: 'err', role: 'alert' });
+  const join = async (conf, b) => { err.textContent = ''; b.disabled = true; try { await sync.connect(conf); d.close(); toast('Connected to Google Drive'); } catch (e) { err.textContent = e instanceof TypeError || e instanceof SyntaxError || e.name === 'AbortError' ? 'No answer from that address. Check that "Who has access" is set to Anyone, then try again.' : e.message; err.scrollIntoView({ block: 'nearest' }); } b.disabled = false; };
+  const code = el('input', { type: 'text', placeholder: 'KB1…', 'aria-label': 'Connection code', autocapitalize: 'off', autocomplete: 'off' }), url = el('input', { type: 'text', inputMode: 'url', placeholder: 'https://script.google.com/macros/s/…/exec', 'aria-label': 'Web app URL', autocapitalize: 'off' });
+  const b1 = btn('Connect', () => { const v = sync.parseCode(code.value); v ? join(v, b1) : err.textContent = 'That code is incomplete. Copy it again from the other device.'; }, { class: 'primary' });
+  const b2 = btn('Connect', () => { const u = url.value.trim(); sync.goodUrl(u) ? join({ url: u, key }, b2) : err.textContent = 'The address should start with https://script.google.com/macros/s/ and end with /exec.'; }, { class: 'primary' });
+  const d = sheet('Google Drive sync', err, el('h3', {}, 'Already set up on another device?'), el('p', {}, 'Paste the connection code from that device.'), el('div', { class: 'row' }, code, b1),
+    el('h3', {}, 'First device: set up once'), el('p', {}, 'Easiest on a computer signed in to the Google account that should hold the journals.'),
+    el('ol', {}, el('li', {}, btn('Copy the script', () => copy(scriptText.replace('__KEY__', key), 'Script copied'))), el('li', {}, 'Open ', el('a', { href: 'https://script.google.com/home/projects/create', target: '_blank', rel: 'noopener' }, 'a new Google script'), ', delete what is there, paste, and save.'),
+      el('li', {}, 'Choose Deploy, New deployment, then the gear and Web app.'), el('li', {}, 'Set "Execute as" to Me and "Who has access" to Anyone, then Deploy.'), el('li', {}, 'Choose Authorize access and pick the account. Google warns that the app is unverified, because it is your own script. Choose Advanced, then Go to it, then Allow.'), el('li', {}, 'Copy the Web app URL and paste it here.')),
+    el('div', { class: 'row' }, url, b2));
+}
+
+// ---------- start ----------
+const syncBtn = () => el('button', { type: 'button', class: 'sync', onclick: syncSheet }, icon('cloud'), el('b'));
+$('#lib header').append(syncBtn());
+$('#edbar').append(btn('All journals', library, { icon: 'back' }), el('button', { type: 'button', id: 'where', onclick: overview }), el('div', { class: 'grow' }), ...[['undo', 'Undo', () => ed.doUndo()], ['redo', 'Redo', () => ed.doUndo(false)], ['prev', 'Previous page', () => go(at - 1), 'back'], ['next', 'Next page', () => go(at + 1), 'next'], ['pages', 'All pages', overview], ['plus', 'Add a page', () => templates(false)], ['more', 'Page options', menu]].map(([id, n, f, i]) => { const b = btn(n, f, { icon: i || id }); b.id = id; return b; }), syncBtn());
+let rt; db.bus.addEventListener('remote', e => { clearTimeout(rt); rt = setTimeout(async () => {
+  if (!journal) { if (!document.querySelector('dialog')) library(); return; }
+  const id = ed.page?.id, fresh = await db.pages(journal.id); if (!journal || ed.page?.id !== id) return;
+  const i = fresh.findIndex(p => p.id === id); if (i < 0) return reload(id); fresh[i] = ed.page; list = fresh; at = i; ed.setFinger(ed.finger()); $('#where small').textContent = `${at + 1} of ${list.length}`; $('#prev').disabled = at < 1; $('#next').disabled = at >= list.length - 1;
+}, 400); });
+await Promise.all(['400 20px Nunito', '700 20px Nunito', '20px "Patrick Hand"', '20px Caveat', '20px Lora', '20px Pacifico'].map(f => document.fonts.load(f).catch(() => {})));
+await library(); showSync(); sync.init(); navigator.storage?.persist?.();
+document.body.dataset.ready = 1;
+if ('serviceWorker' in navigator) {
+  const had = !!navigator.serviceWorker.controller; const reg = await navigator.serviceWorker.register('sw.js').catch(() => null);
+  reg?.addEventListener('updatefound', () => { const w = reg.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed' && had) toast('A new version of Kobinnia is ready', 'Update', async () => { await ed.flush(); navigator.serviceWorker.addEventListener('controllerchange', () => location.reload()); w.postMessage('go'); }, 20000); }); });
+}

@@ -1,0 +1,1 @@
+{"name":"Kobinnia","short_name":"Kobinnia","id":"./","start_url":"./","scope":"./","display":"standalone","background_color":"#dfe9e6","theme_color":"#1f4d4a","icons":[{"src":"icons/192.png","sizes":"192x192","type":"image/png"},{"src":"icons/512.png","sizes":"512x512","type":"image/png"},{"src":"icons/512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]}

@@ -1,0 +1,25 @@
+export function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) { if (v == null || v === false) continue; if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'class') e.className = v; else if (k === 'html') e.innerHTML = v; else if (k === 'style') e.style.cssText = v; else if (k in e && k !== 'list') e[k] = v; else e.setAttribute(k, v); }
+  e.append(...kids.flat().filter(k => k != null && k !== false)); return e;
+}
+const P = {
+  back: 'M15 5l-7 7 7 7', next: 'M9 5l7 7-7 7', undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3', redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 000 12h3', plus: 'M12 5v14M5 12h14', more: 'M5 11.500v1M12 11.500v1M19 11.500v1',
+  pages: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', pen: 'M12 3l5 9-3 9h-4l-3-9zM12 3v9', fine: 'M4 20l1-5L16 4l4 4L9 19z', hi: 'M9 14l-3 3v3h5l2-2M9 14l8-10 4 4-9 9z', erase: 'M8 20l-5-5L14 4l7 7-9 9zM8 20h13M9 9l7 7', select: 'M5 9V5h4M15 5h4v4M19 15v4h-4M9 19H5v-4', text: 'M5 7V5h14v2M12 5v14M9 19h6', tape: 'M3 14L14 3l7 7-11 11zM8 9l7 7M11 6l7 7', sticker: 'M20 13A8.500 8.500 0 1111 4zM20 13c-6 0-9-3-9-9M20 13L11 4', photo: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.500 9h.01', shape: 'M4 11V4h7v7zM16.500 12.500a4 4 0 110 8 4 4 0 010-8z', cloud: 'M7 18a4 4 0 010-8 6 6 0 0111-1 4.500 4.500 0 010 9z', close: 'M6 6l12 12M18 6L6 18'
+};
+export const icon = n => el('span', { class: 'ic', html: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>` });
+export const btn = (label, onclick, o = {}) => el('button', { type: 'button', class: o.class || '', onclick, title: o.icon ? label : null, 'aria-label': o.icon ? label : null, 'aria-pressed': o.on == null ? null : String(!!o.on), disabled: o.disabled }, o.icon ? icon(o.icon) : null, !o.icon || o.text ? el('span', {}, label) : null);
+export function sheet(title, ...body) {
+  const d = el('dialog', { class: 'sheet' }, el('header', {}, el('h2', {}, title), btn('Close', () => d.close(), { icon: 'close', class: 'flat' })), el('div', { class: 'body' }, ...body));
+  d.addEventListener('close', () => d.remove());
+  d.addEventListener('click', e => { if (e.target === d) d.close(); });
+  document.body.append(d); d.showModal(); return d;
+}
+let tt;
+export function toast(msg, action, fn, ms = 6000) {
+  document.querySelector('.toast')?.remove(); clearTimeout(tt);
+  const t = el('div', { class: 'toast', role: 'status' }, el('span', {}, msg), action && btn(action, () => { t.remove(); fn(); }));
+  document.body.append(t); tt = setTimeout(() => t.remove(), ms);
+}
+export const swatches = (list, cur, pick, custom) => el('div', { class: 'sw' }, ...list.map(c => el('button', { type: 'button', class: 'dot', style: `--c:${c}`, 'aria-label': 'Color ' + c, 'aria-pressed': String(c === cur), onclick: () => pick(c) })),
+  custom && el('label', { class: 'dot any', style: `--c:${list.includes(cur) ? 'transparent' : cur}`, title: 'Any color' }, el('input', { type: 'color', value: cur, 'aria-label': 'Any color', onchange: e => pick(e.target.value) })));

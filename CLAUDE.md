@@ -1,0 +1,25 @@
+# Kobinnia
+Handwriting journal and planner web app (PWA) for one person, used on an iPad (Apple Pencil + finger) and an Android device, synced through that person's own Google Drive. Original art and layouts only: do not copy Zinnia's assets, templates or branding.
+
+## Layout
+- `app/`: the whole site. Plain ES modules, no build step. `Code.gs.txt` is the Google Apps Script that runs in the owner's account.
+- `tests/`: browser tests. `tests/lib.cjs` runs the real `Code.gs.txt` against a fake Drive.
+- `notes/`: Obsidian vault with the project notes.
+
+## After every change
+1. Run the tests, in parallel: `editor`, `sync`, `offline`, `shots <folder>`.
+2. If any file in `app/` changed, bump `VERSION` in `app/sw.js`, or devices keep the old copy.
+3. Add an entry to `notes/Log.md`, and to `notes/Decisions.md` for a real decision.
+4. Commit and push. The user asked for this so nothing is lost.
+
+Never commit a connection code, script key or web app URL: together they open the journals.
+
+## Running tests
+Node is not installed on this PC. `pip install playwright` in a venv includes one:
+`PW=<venv>/Lib/site-packages/playwright/driver/package <venv>/Lib/site-packages/playwright/driver/node.exe tests/sync.cjs`
+They use the installed Chrome.
+
+## Data rules
+- Each page item has an edit time `u`; merging keeps the newest of each item (`merge.js`). Deletes are markers (`d: 1`), never removals.
+- Save on the device first, then Drive. A page is 1000 x 1400 units.
+- Changing `Code.gs.txt` means the owner must paste and redeploy it by hand, so avoid it when possible.

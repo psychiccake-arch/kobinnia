@@ -1,0 +1,104 @@
+/**
+ * Kobinnia sync. Lives in YOUR Google account and stores your journals in a
+ * "Kobinnia" folder in YOUR Google Drive. It never touches any other files.
+ * The key below is the password your devices use. Don't share it.
+ */
+var KEY = '__KEY__';
+var FOLDER = 'Kobinnia';
+
+function doGet() { return out_({ ok: true, app: 'kobinnia' }); }
+
+function doPost(e) {
+  try {
+    var q = JSON.parse(e.postData.contents);
+    if (KEY.length < 20 || q.key !== KEY) return out_({ error: 'key' });
+    var lock = LockService.getScriptLock();
+    lock.waitLock(25000);
+    try { return out_(sync_(q)); } finally { lock.releaseLock(); }
+  } catch (err) {
+    return out_({ error: String(err) });
+  }
+}
+
+function out_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function sync_(q) {
+  var folder = folder_(), ix = index_(folder), f = ix.data;
+  if (q.epoch && q.epoch !== f.epoch) return { epoch: f.epoch, reset: true };
+  var results = [], mine = {}, wrote = false;
+  (q.puts || []).forEach(function (p) {
+    if (!/^[jpa]_[A-Za-z0-9-]{1,60}$/.test(p.name)) { results.push({ name: p.name, bad: true }); return; }
+    var cur = f.files[p.name];
+    if (cur && cur.r !== p.base) {
+      var theirs = read_(cur.id);
+      if (theirs !== null) { results.push({ name: p.name, conflict: true, rev: cur.r, data: theirs }); return; }
+    }
+    var id = write_(folder, cur && cur.id, p.name, JSON.stringify(p.data));
+    f.seq++;
+    f.files[p.name] = { r: f.seq, id: id };
+    mine[p.name] = true; wrote = true;
+    results.push({ name: p.name, rev: f.seq });
+  });
+  if (wrote) ix.file.setContent(JSON.stringify(f));
+
+  // Everything that changed since this device last asked, oldest first, in chunks.
+  var since = q.since || 0, changes = [], size = 0, cursor = f.seq, more = false;
+  var names = Object.keys(f.files).filter(function (n) { return f.files[n].r > since; })
+    .sort(function (a, b) { return f.files[a].r - f.files[b].r; });
+  for (var i = 0; i < names.length; i++) {
+    var n = names[i], rec = f.files[n];
+    if (mine[n]) continue;
+    if (changes.length >= 15 || size > 3000000) { more = true; cursor = rec.r - 1; break; }
+    var data = read_(rec.id);
+    if (data === null) continue;
+    size += JSON.stringify(data).length;
+    changes.push({ name: n, rev: rec.r, data: data });
+  }
+  return { epoch: f.epoch, results: results, changes: changes, cursor: cursor, more: more };
+}
+
+function read_(id) {
+  try { return JSON.parse(DriveApp.getFileById(id).getBlob().getDataAsString('UTF-8')); } catch (e) { return null; }
+}
+
+function write_(folder, id, name, text) {
+  if (id) {
+    try { var old = DriveApp.getFileById(id); if (!old.isTrashed()) { old.setContent(text); return id; } } catch (e) {}
+  }
+  return folder.createFile(name + '.json', text, 'application/json').getId();
+}
+
+function folder_() {
+  var props = PropertiesService.getScriptProperties(), id = props.getProperty('folder');
+  if (id) {
+    try { var f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (e) {}
+  }
+  var made = DriveApp.createFolder(FOLDER);
+  props.setProperty('folder', made.getId());
+  props.deleteProperty('index');
+  return made;
+}
+
+function index_(folder) {
+  var props = PropertiesService.getScriptProperties(), id = props.getProperty('index');
+  if (id) {
+    try {
+      var file = DriveApp.getFileById(id);
+      if (!file.isTrashed()) {
+        var data = JSON.parse(file.getBlob().getDataAsString('UTF-8'));
+        if (data.epoch && data.files) return { file: file, data: data };
+      }
+    } catch (e) {}
+  }
+  // First run, or the index was lost: rebuild it from the files in the folder.
+  var fresh = { epoch: Utilities.getUuid(), seq: 0, files: {} }, it = folder.getFiles();
+  while (it.hasNext()) {
+    var x = it.next(), m = /^([jpa]_[A-Za-z0-9-]+)\.json$/.exec(x.getName());
+    if (m) fresh.files[m[1]] = { r: ++fresh.seq, id: x.getId() };
+  }
+  var made = folder.createFile('_index.json', JSON.stringify(fresh), 'application/json');
+  props.setProperty('index', made.getId());
+  return { file: made, data: fresh };
+}

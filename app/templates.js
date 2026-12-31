@@ -1,0 +1,140 @@
+// Original page layouts, drawn in code. Page size is 1000 x 1400 units.
+export const W = 1000, H = 1400;
+export const PAPERS = { White: '#ffffff', Ivory: '#fbf7ec', Blush: '#fceff0', Mint: '#edf6f0', Sky: '#edf4fb', Lilac: '#f3effa', Kraft: '#e3d1b4', Night: '#23283a' };
+export const ACCENTS = ['#d9694f', '#d58a1f', '#4d8f6b', '#3b82a0', '#7a67b8', '#c2578a', '#5b6470'];
+export const isDark = p => p === 'Night';
+export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const UI = 'Nunito', HEAD = 'Lora';
+
+function kit(g, o) {
+  const dark = isDark(o.paper), c = {
+    g, o, ink: dark ? '#eef0f8' : '#2b3338', mute: dark ? '#aab1c8' : '#6d777c',
+    line: dark ? 'rgba(220,226,245,.28)' : 'rgba(50,65,75,.25)', accent: o.accent || ACCENTS[2],
+    text(s, x, y, size = 22, a = {}) {
+      g.fillStyle = a.c || c.ink; g.textAlign = a.al || 'left'; g.textBaseline = 'alphabetic';
+      g.font = `${a.b ? 700 : 400} ${size}px ${a.f || UI}`; g.fillText(s, x, y);
+    },
+    ln(x1, y1, x2, y2, w = 1.4, col = c.line) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); },
+    box(x, y, w, h, r = 10, fill) { g.beginPath(); g.roundRect(x, y, w, h, r); if (fill) { g.fillStyle = fill; g.fill(); } else { g.strokeStyle = c.line; g.lineWidth = 1.6; g.stroke(); } },
+    tint(x, y, w, h, r = 10, a = dark ? .3 : .16) { g.save(); g.globalAlpha = a; c.box(x, y, w, h, r, c.accent); g.restore(); },
+    title(s, sub) { c.text(s, 60, 112, 54, { f: HEAD }); if (sub) c.text(sub, 940, 108, 24, { al: 'right', c: c.mute }); c.ln(60, 138, 940, 138, 3, c.accent); },
+    rules(x, y, w, h, gap = 40) { for (let v = y + gap; v <= y + h + .1; v += gap) c.ln(x, v, x + w, v, 1.2); },
+    checks(x, y, w, h, gap = 44) { for (let v = y + gap; v <= y + h + .1; v += gap) { c.box(x, v - 26, 20, 20, 5); c.ln(x + 32, v, x + w, v, 1.2); } },
+    sec(name, x, y, w, h, kind, gap) {
+      c.tint(x, y, w, 40, 8); c.text(name, x + 14, y + 28, 21, { b: 1 });
+      if (kind === 'box') c.box(x, y + 48, w, h - 48);
+      else if (kind) c[kind](x + 4, y + 44, w - 8, h - 44, gap);
+    },
+    circles(x, y, n, r, gap) { for (let i = 0; i < n; i++) { g.strokeStyle = c.line; g.lineWidth = 1.6; g.beginPath(); g.arc(x + i * gap, y, r, 0, 7); g.stroke(); } },
+    table(x, y, w, rows, rh, cols) {
+      const sum = cols.reduce((s, k) => s + k[1], 0); let cx = x;
+      c.tint(x, y, w, 42, 8);
+      cols.forEach(([n, f], i) => { c.text(n, cx + 12, y + 29, 20, { b: 1 }); if (i) c.ln(cx, y + 42, cx, y + 42 + rows * rh); cx += w * f / sum; });
+      for (let i = 1; i <= rows; i++) c.ln(x, y + 42 + i * rh, x + w, y + 42 + i * rh, 1.2);
+    }
+  };
+  return c;
+}
+const first = o => o.mon ? 1 : 0;
+const names = o => DAYS.map((_, i) => DAYS[(i + first(o)) % 7]);
+const dim = (y, m) => new Date(y, m + 1, 0).getDate();
+export function weekStart(o) { const d = new Date(o.y, o.m, o.d); d.setDate(d.getDate() - (d.getDay() - first(o) + 7) % 7); return d; }
+const weekDays = o => { const s = weekStart(o); return [...Array(7)].map((_, i) => new Date(s.getFullYear(), s.getMonth(), s.getDate() + i)); };
+const short = d => MONTHS[d.getMonth()].slice(0, 3) + ' ' + d.getDate();
+const range = o => { const w = weekDays(o); return `${short(w[0])} – ${short(w[6])}, ${w[6].getFullYear()}`; };
+
+function mini(c, y, m, x, top, w, size, head = true) {
+  const o = c.o, cw = w / 7, off = (new Date(y, m, 1).getDay() - first(o) + 7) % 7;
+  if (head) c.text(MONTHS[m], x + 4, top, size * 1.35, { b: 1, c: c.accent });
+  names(o).forEach((n, i) => c.text(n[0], x + cw * (i + .5), top + size * 1.7, size * .8, { al: 'center', c: c.mute }));
+  for (let d = 1; d <= dim(y, m); d++) { const k = d - 1 + off; c.text(d, x + cw * (k % 7 + .5), top + size * (3.1 + 1.4 * (k / 7 | 0)), size * .92, { al: 'center' }); }
+}
+function month(c, x, y, w, h) {
+  const { o, g } = c, off = (new Date(o.y, o.m, 1).getDay() - first(o) + 7) % 7, n = dim(o.y, o.m), rows = Math.ceil((off + n) / 7), cw = w / 7, rh = (h - 40) / rows;
+  names(o).forEach((d, i) => { c.tint(x + cw * i + 1, y, cw - 2, 36, 6); c.text(cw > 100 ? d.slice(0, 3) : d[0], x + cw * (i + .5), y + 26, 20, { al: 'center', b: 1 }); });
+  for (let k = 0; k < rows * 7; k++) {
+    const cx = x + cw * (k % 7), cy = y + 40 + rh * (k / 7 | 0), d = k - off + 1;
+    if (d < 1 || d > n) c.tint(cx + 1, cy + 1, cw - 2, rh - 2, 4, .06); else c.text(d, cx + 10, cy + 29, 23, { b: 1 });
+    g.strokeStyle = c.line; g.lineWidth = 1.3; g.strokeRect(cx, cy, cw, rh);
+  }
+}
+
+export const TEMPLATES = {
+  blank: ['Blank', 'Paper', () => {}],
+  lined: ['Lined', 'Paper', c => c.rules(60, 110, 880, 1220, 44)],
+  narrow: ['Narrow lined', 'Paper', c => c.rules(60, 90, 880, 1260, 32)],
+  dots: ['Dot grid', 'Paper', c => { c.g.fillStyle = c.line; c.g.beginPath(); for (let y = 40; y < H - 20; y += 40) for (let x = 40; x < W; x += 40) { c.g.moveTo(x + 2.4, y); c.g.arc(x, y, 2.4, 0, 7); } c.g.fill(); }],
+  grid: ['Graph', 'Paper', c => { for (let x = 40; x < W; x += 40) c.ln(x, 40, x, 1360, .8); for (let y = 40; y <= 1360; y += 40) c.ln(40, y, 960, y, .8); }],
+  cornell: ['Cornell notes', 'Paper', c => { c.title('Notes', 'Date'); c.text('Cues', 60, 180, 22, { b: 1, c: c.accent }); c.ln(320, 150, 320, 1120, 2); c.rules(345, 150, 595, 960); c.sec('Summary', 60, 1140, 880, 200, 'rules'); }],
+
+  month: ['Month', 'Calendars', c => { c.title(MONTHS[c.o.m], c.o.y); month(c, 50, 165, 900, 1185); }, 'month'],
+  monthnotes: ['Month + notes', 'Calendars', c => { c.title(MONTHS[c.o.m], c.o.y); month(c, 50, 165, 900, 800); c.sec('To do', 50, 990, 435, 350, 'checks'); c.sec('Notes', 515, 990, 435, 350, 'rules'); }, 'month'],
+  monthfocus: ['Month + goals', 'Calendars', c => {
+    c.title(MONTHS[c.o.m], c.o.y); c.sec('Goals', 50, 165, 230, 370, 'checks'); c.sec('Birthdays', 50, 560, 230, 370, 'rules'); c.sec('Don\'t forget', 50, 955, 230, 385, 'rules'); month(c, 300, 165, 650, 1175);
+  }, 'month'],
+  year: ['Year at a glance', 'Calendars', c => { c.title(String(c.o.y), 'Year at a glance'); for (let m = 0; m < 12; m++) mini(c, c.o.y, m, 60 + (m % 3) * 303, 205 + (m / 3 | 0) * 295, 274, 24); }, 'year'],
+  yearplan: ['Year planner boxes', 'Calendars', c => { c.title(String(c.o.y), 'Big plans'); for (let m = 0; m < 12; m++) c.sec(MONTHS[m], 50 + (m % 3) * 305, 165 + (m / 3 | 0) * 298, 290, 280, 'rules', 38); }, 'year'],
+  week: ['Week, boxes', 'Calendars', c => {
+    c.title('This week', range(c.o)); weekDays(c.o).forEach((d, i) => { const x = 50 + (i % 2) * 457, y = 165 + (i / 2 | 0) * 298; c.sec(DAYS[d.getDay()] + '  ' + d.getDate(), x, y, 443, 280, 'rules', 38); });
+    c.sec('Notes', 507, 1059, 443, 280, 'box');
+  }, 'week'],
+  weekrows: ['Week, rows', 'Calendars', c => {
+    c.title('Week', range(c.o)); weekDays(c.o).forEach((d, i) => { const y = 160 + i * 170; c.tint(50, y, 130, 156, 10); c.text(DAYS[d.getDay()].slice(0, 3), 115, y + 58, 26, { al: 'center', b: 1 }); c.text(d.getDate(), 115, y + 112, 46, { al: 'center', f: HEAD }); c.rules(200, y - 4, 750, 156, 40); });
+  }, 'week'],
+  weekhours: ['Week, hourly', 'Calendars', c => {
+    c.title('Schedule', range(c.o)); const cw = 118; weekDays(c.o).forEach((d, i) => { const x = 120 + i * cw; c.tint(x + 2, 160, cw - 4, 62, 8); c.text(DAYS[d.getDay()].slice(0, 3), x + cw / 2, 186, 19, { al: 'center', b: 1 }); c.text(d.getDate(), x + cw / 2, 212, 22, { al: 'center' }); c.ln(x, 230, x, 1350); });
+    for (let h = 0; h <= 16; h++) { const y = 240 + h * 68, t = h + 6; c.ln(120, y, 946, y, 1.2); if (h < 16) c.text((t % 12 || 12) + (t < 12 ? ' am' : ' pm'), 108, y + 24, 18, { al: 'right', c: c.mute }); }
+  }, 'week'],
+  day: ['Day', 'Calendars', c => {
+    const d = new Date(c.o.y, c.o.m, c.o.d); c.title(DAYS[d.getDay()], `${MONTHS[c.o.m]} ${c.o.d}, ${c.o.y}`);
+    c.sec('Schedule', 50, 165, 440, 1175); for (let h = 0; h < 16; h++) { const y = 262 + h * 70, t = h + 6; c.text((t % 12 || 12) + (t < 12 ? ' am' : ' pm'), 118, y - 8, 18, { al: 'right', c: c.mute }); c.ln(130, y, 486, y, 1.2); }
+    c.sec('Top three', 515, 165, 435, 190, 'checks'); c.sec('To do', 515, 380, 435, 400, 'checks'); c.sec('Meals', 515, 805, 435, 220, 'rules'); c.sec('Notes', 515, 1050, 435, 290, 'box');
+  }, 'day'],
+
+  habits: ['Habit tracker', 'Trackers', c => {
+    const n = dim(c.o.y, c.o.m), x0 = 250, cw = 700 / n; c.title('Habits', `${MONTHS[c.o.m]} ${c.o.y}`);
+    for (let d = 1; d <= n; d++) c.text(d, x0 + cw * (d - .5), 190, 13, { al: 'center', c: c.mute });
+    for (let r = 0; r < 18; r++) { const y = 205 + r * 62; c.ln(50, y + 48, 238, y + 48, 1.2); for (let d = 0; d < n; d++) c.box(x0 + cw * d + 1.5, y + 12, cw - 3, 36, 4); }
+  }, 'month'],
+  mood: ['Year of moods', 'Trackers', c => {
+    c.title('Year of moods', c.o.y); const cw = 54; MONTHS.forEach((m, i) => c.text(m.slice(0, 1), 130 + cw * (i + .5), 185, 22, { al: 'center', b: 1 }));
+    for (let d = 1; d <= 31; d++) { const y = 196 + (d - 1) * 37; c.text(d, 116, y + 25, 17, { al: 'right', c: c.mute }); for (let m = 0; m < 12; m++) if (d <= dim(c.o.y, m)) c.box(130 + cw * m + 2, y + 2, cw - 4, 33, 5); }
+    ['Great', 'Good', 'Okay', 'Low', 'Rough'].forEach((s, i) => { c.box(810, 210 + i * 60, 34, 34, 6); c.text(s, 856, 235 + i * 60, 22); });
+  }, 'year'],
+  selfcare: ['Self-care week', 'Trackers', c => {
+    c.title('Taking care', range(c.o)); weekDays(c.o).forEach((d, i) => { const y = 165 + i * 168; c.box(50, y, 900, 154); c.text(DAYS[d.getDay()], 70, y + 38, 24, { b: 1, c: c.accent }); c.text('Water', 70, y + 84, 20); c.circles(160, y + 78, 8, 13, 34); c.text('Sleep', 70, y + 128, 20); c.circles(160, y + 122, 8, 13, 34); c.text('Moved', 460, y + 38, 20); c.ln(530, y + 40, 930, y + 40); c.text('Felt', 460, y + 84, 20); c.ln(530, y + 86, 930, y + 86); c.text('Joy', 460, y + 128, 20); c.ln(530, y + 130, 930, y + 130); });
+  }, 'week'],
+  budget: ['Budget', 'Trackers', c => { c.title('Budget', `${MONTHS[c.o.m]} ${c.o.y}`); c.sec('Money in', 50, 165, 435, 260, 'rules'); c.sec('Bills', 515, 165, 435, 260, 'checks'); c.table(50, 450, 900, 15, 50, [['Date', 1.2], ['What', 4], ['Category', 2], ['Amount', 1.5]]); c.sec('Saved this month', 50, 1262, 900, 90, 'rules'); }, 'month'],
+  workout: ['Workout log', 'Trackers', c => { c.title('Workout', 'Date'); c.table(50, 165, 900, 14, 62, [['Exercise', 3], ['Sets', 1], ['Reps', 1], ['Weight', 1.2], ['Notes', 2]]); c.sec('How it felt', 50, 1110, 900, 230, 'rules'); }],
+  reading: ['Reading log', 'Trackers', c => { c.title('Books'); for (let i = 0; i < 6; i++) { const y = 165 + i * 198; c.box(50, y, 125, 180); ['Title', 'Author', 'Thoughts'].forEach((s, k) => { c.text(s, 200, y + 34 + k * 58, 20, { c: c.mute }); c.ln(300, y + 38 + k * 58, 760, y + 38 + k * 58); }); c.text('Rating', 790, y + 34, 20, { c: c.mute }); c.circles(804, y + 66, 5, 11, 30); } }],
+
+  todo: ['To-do list', 'Lists', c => { c.title('To do'); c.checks(60, 150, 880, 1190, 54); }],
+  priority: ['Priorities', 'Lists', c => { c.title('Priorities'); [['Do first', 0, 0], ['Schedule', 1, 0], ['Hand off', 0, 1], ['Let go', 1, 1]].forEach(([s, x, y]) => c.sec(s, 50 + x * 457, 165 + y * 595, 443, 575, 'checks')); }],
+  grocery: ['Groceries', 'Lists', c => { c.title('Groceries'); ['Produce', 'Meat & fish', 'Dairy', 'Pantry', 'Frozen', 'Household'].forEach((s, i) => c.sec(s, 50 + (i % 2) * 457, 165 + (i / 2 | 0) * 398, 443, 375, 'checks')); }],
+  meals: ['Meal plan', 'Lists', c => { c.title('Meals', range(c.o)); c.table(50, 165, 900, 7, 120, [['', 1.1], ['Breakfast', 2], ['Lunch', 2], ['Dinner', 2]]); weekDays(c.o).forEach((d, i) => c.text(DAYS[d.getDay()].slice(0, 3), 64, 275 + i * 120, 24, { b: 1, c: c.accent })); c.sec('Shopping', 50, 1070, 900, 270, 'checks'); }, 'week'],
+  packing: ['Packing list', 'Lists', c => { c.title('Packing', 'Trip'); ['Clothes', 'Toiletries', 'Tech', 'Documents', 'For the trip', 'Last minute'].forEach((s, i) => c.sec(s, 50 + (i % 2) * 457, 165 + (i / 2 | 0) * 398, 443, 375, 'checks')); }],
+  birthdays: ['Birthdays', 'Lists', c => { c.title('Birthdays'); MONTHS.forEach((m, i) => c.sec(m, 50 + (i % 3) * 305, 165 + (i / 3 | 0) * 298, 290, 280, 'rules', 38)); }],
+  cleaning: ['Home chores', 'Lists', c => { c.title('Around the house'); c.sec('Every day', 50, 165, 435, 560, 'checks'); c.sec('Every week', 515, 165, 435, 560, 'checks'); c.sec('Every month', 50, 750, 435, 590, 'checks'); c.sec('Now and then', 515, 750, 435, 590, 'checks'); }],
+
+  gratitude: ['Gratitude', 'Journaling', c => { c.title('Grateful', 'Date'); c.sec('Three good things', 50, 165, 900, 330, 'rules', 90); c.sec('Someone I appreciate', 50, 520, 900, 230, 'rules', 44); c.sec('A small win', 50, 775, 900, 230, 'rules', 44); c.sec('Tomorrow I look forward to', 50, 1030, 900, 310, 'rules', 44); }],
+  diary: ['Diary + photo', 'Journaling', c => { c.title('Today', 'Date'); c.box(50, 170, 520, 440, 14); c.sec('Highlights', 595, 170, 355, 440, 'rules'); c.rules(50, 630, 900, 700, 44); }],
+  goals: ['Goals', 'Journaling', c => { c.title('Goals'); for (let i = 0; i < 3; i++) { const y = 165 + i * 398; c.sec('Goal ' + (i + 1), 50, y, 900, 100, 'rules', 50); c.text('Why it matters', 60, y + 140, 20, { c: c.mute }); c.rules(54, y + 140, 410, 210, 42); c.text('Steps', 515, y + 140, 20, { c: c.mute }); c.checks(515, y + 140, 431, 210, 42); } }],
+  trip: ['Trip planner', 'Journaling', c => { c.title('Trip', 'Dates'); c.sec('Flights & stays', 50, 165, 435, 330, 'rules'); c.sec('Must see', 515, 165, 435, 330, 'checks'); for (let i = 0; i < 6; i++) c.sec('Day ' + (i + 1), 50 + (i % 3) * 305, 520 + (i / 3 | 0) * 415, 290, 395, 'rules'); }],
+  recipe: ['Recipe', 'Journaling', c => { c.title('Recipe'); c.text('Serves', 60, 185, 21, { c: c.mute }); c.ln(130, 188, 300, 188); c.text('Time', 340, 185, 21, { c: c.mute }); c.ln(395, 188, 560, 188); c.sec('Ingredients', 50, 215, 330, 760, 'checks'); c.sec('Steps', 405, 215, 545, 760, 'rules'); c.sec('Photo', 50, 1000, 435, 340, 'box'); c.sec('Notes for next time', 515, 1000, 435, 340, 'rules'); }],
+  project: ['Project', 'Journaling', c => { c.title('Project'); c.sec('The idea', 50, 165, 900, 230, 'rules'); c.sec('Tasks', 50, 420, 435, 560, 'checks'); c.sec('Sketches', 515, 420, 435, 560, 'box'); c.sec('Supplies', 50, 1005, 435, 335, 'checks'); c.sec('Notes', 515, 1005, 435, 335, 'rules'); }]
+};
+export const GROUPS = ['Calendars', 'Trackers', 'Lists', 'Journaling', 'Paper'];
+
+export function drawTemplate(g, meta) {
+  g.fillStyle = PAPERS[meta.paper] || '#fff'; g.fillRect(0, 0, W, H);
+  const t = TEMPLATES[meta.tpl], n = new Date(), o = { y: n.getFullYear(), m: n.getMonth(), d: n.getDate(), ...meta.opt, paper: meta.paper, accent: meta.accent };
+  if (t) { g.save(); t[2](kit(g, o)); g.restore(); }
+}
+export function pageLabel(meta) {
+  const t = TEMPLATES[meta.tpl]; if (!t) return 'Page';
+  const o = meta.opt || {};
+  if (o.y == null || !t[3]) return t[0];
+  const when = { month: `${MONTHS[o.m]} ${o.y}`, year: o.y, week: 'Week of ' + short(weekStart(o)), day: short(new Date(o.y, o.m, o.d)) }[t[3]];
+  return ['month', 'week', 'day', 'year'].includes(meta.tpl) ? String(when) : `${t[0]}, ${when}`;
+}

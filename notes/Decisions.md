@@ -1,0 +1,8 @@
+# Decisions
+**Web app, not app store apps.** One version for iPad and Android, no store fees or Mac needed.
+
+**Google Apps Script, not Google Cloud sign-in.** A small script in her own account does the saving. No Cloud project, and no signing in again every hour. The trade-offs: Google asks for access to all of Drive even though the script only uses the Kobinnia folder, and anyone with the connection code could read the journals.
+
+**Merge by item, not by page.** If both devices change the same page while apart, both sets of changes are kept.
+
+**Original art only.** All layouts, covers and stickers were made for Kobinnia. Fonts are open licensed.
