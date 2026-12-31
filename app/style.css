@@ -50,6 +50,7 @@ h1{font:38px/1.1 Pacifico,cursive;margin:0;color:var(--pine);padding:4px 0 8px}
 .hint{color:var(--mute)}
 .seg{display:flex;gap:4px}.seg.wrap{flex-wrap:wrap}
 .rng{display:flex;align-items:center;gap:8px}.rng i{width:28px;height:28px;display:grid;place-items:center}.rng i:after{content:"";width:var(--w);height:var(--w);border-radius:50%;background:var(--ink)}
+.brushes.tight{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}.stamps{margin-top:12px}.seg+div>.sw:first-child{margin-top:12px}.stamps canvas{height:64px;width:auto!important;max-width:100%;object-fit:contain}.body .hint{margin:12px 0 8px}
 input[type=range]{width:120px;accent-color:var(--pine);height:44px}
 .sw{display:flex;gap:2px;flex-wrap:wrap}#opts .sw{flex-wrap:nowrap}
 .dot{position:relative;width:40px;min-height:44px;padding:0;border:0;background:none!important;display:inline-grid;place-items:center;cursor:pointer}

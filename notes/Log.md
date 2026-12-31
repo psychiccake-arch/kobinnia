@@ -17,3 +17,4 @@
 - Added 14 washi tape patterns and a picker that shows them as real tape.
 - Added 66 picture stickers and 18 labels, and sorted the sticker picker into tabs.
 - Redrew the candy cane sticker.
+- Added the scrapbook tool: patterned and torn paper, photo frames, ribbon and lace, rubber stamps, clips and wax seals.

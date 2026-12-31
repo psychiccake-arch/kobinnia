@@ -7,7 +7,7 @@ import { isPaint, reach } from './paint.js';
 
 const ids = new WeakMap(), boxes = new WeakMap(); let nid = 0;
 const oid = o => { let n = ids.get(o); if (!n) ids.set(o, n = ++nid); return n; };
-const boxOf = it => { let b = boxes.get(it); if (!b) { b = bounds(it); const p = isPaint(it) ? reach(it) : 3; b = [b[0] - p, b[1] - p, b[2] + p, b[3] + p]; boxes.set(it, b); } return b; };
+const boxOf = it => { let b = boxes.get(it); if (!b) { b = bounds(it); const p = isPaint(it) ? reach(it) : ['p', 'i', 'k'].includes(it.t) ? 14 : 3; b = [b[0] - p, b[1] - p, b[2] + p, b[3] + p]; boxes.set(it, b); } return b; };
 const meets = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 const isDark = meta => meta.paper === 'Night';
 

@@ -7,7 +7,7 @@ Handwriting journal and planner web app (PWA) for one person, used on an iPad (A
 - `notes/`: Obsidian vault with the project notes.
 
 ## After every change
-1. Run the tests, in parallel: `editor`, `sync`, `fonts`, `turn`, `tour`, `cover`, `color`, `paint`, `land`, `smudge`, `tape`, `stickers`, `offline`, `shots <folder>`.
+1. Run the tests, in parallel: `editor`, `sync`, `fonts`, `turn`, `tour`, `cover`, `color`, `paint`, `land`, `smudge`, `tape`, `stickers`, `scrap`, `offline`, `shots <folder>`.
 2. If any file in `app/` changed, bump `VERSION` in `app/sw.js`, or devices keep the old copy.
 3. Add an entry to `notes/Log.md`, and to `notes/Decisions.md` for a real decision.
 4. Commit and push. The user asked for this so nothing is lost.
@@ -21,6 +21,7 @@ Node is not installed on this PC. `pip install playwright` in a venv includes on
 They use the installed Chrome.
 
 ## Data rules
+- Scrapbook papers, edges, frames, ribbons, stamps and clips (`scrap.js`) are saved by name. Never rename, remove or visibly change a released one.
 - Stickers are saved by name, and labels by their place in the list. Never rename or remove one, and only add labels at the end.
 - Never change a washi tape pattern that is already released (`draw.js`, `tapes.js`). Add a new one.
 - A smudge (`t: 'm'`) is a path re-applied to whatever is under it, never pixels. `er: 1` marks an eraser rub over smudged paint.

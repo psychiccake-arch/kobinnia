@@ -4,6 +4,7 @@ import { stickerBitmap } from './stickers.js';
 import { get } from './store.js';
 import { MORE } from './tapes.js';
 import { drawSmudged } from './smudge.js';
+import { drawPaper, drawFramed, isRibbon, drawRibbon, isScrap, scrapBitmap } from './scrap.js';
 import { quad, isPaint, mixes, drawPaint } from './paint.js';
 
 const paths = new WeakMap(), pics = new Map();
@@ -63,7 +64,7 @@ export function drawTape(g, it) {
   if (s === 'waves') { g.lineWidth = h * .09; for (const o of [-.25, 0, .25]) { g.beginPath(); for (let x = 0; x <= L; x += 4) g.lineTo(x, h * o + Math.sin(x / h * 7) * h * .08); g.stroke(); } }
   g.restore();
 }
-function picture(id, redraw) {
+export function picture(id, redraw) {
   const hit = pics.get(id); if (hit) { if (!hit.ok) hit.cbs.add(redraw); return hit.ok ? hit.img : null; }
   const rec = { cbs: new Set([redraw]) }; pics.set(id, rec);
   get('a_' + id).then(d => {
@@ -75,6 +76,7 @@ function picture(id, redraw) {
 export function drawItem(g, it, dark, redraw) {
   g.save();
   if (it.t === 's' && isPaint(it)) drawPaint(g, it, dark);
+  else if (isRibbon(it)) drawRibbon(g, it);
   else if (it.t === 's') {
     let p = paths.get(it); if (!p) paths.set(it, p = build(it));
     if (it.k === 'pen') { g.fillStyle = it.c; g.fill(p); }
@@ -89,8 +91,10 @@ export function drawItem(g, it, dark, redraw) {
     if (it.t === 't') {
       g.font = `${it.size}px "${it.font}", Nunito`; g.fillStyle = it.c; g.textBaseline = 'middle';
       wrap(g, it.text, it.w).forEach((l, i) => g.fillText(l, -it.w / 2, -it.h / 2 + (i + .5) * it.size * 1.3));
-    } else {
-      const b = it.t === 'k' ? stickerBitmap(it.name, redraw) : picture(it.asset, redraw);
+    } else if (it.t === 'p') drawPaper(g, it);
+    else if (it.t === 'i' && it.fr) drawFramed(g, it, picture(it.asset, redraw));
+    else {
+      const b = it.t === 'k' ? isScrap(it.name) ? scrapBitmap(it.name, it.c, it.tx) : stickerBitmap(it.name, redraw) : picture(it.asset, redraw);
       if (b) { g.imageSmoothingQuality = 'high'; g.drawImage(b, -it.w / 2, -it.h / 2, it.w, it.h); }
       else if (it.t === 'i') { g.fillStyle = 'rgba(120,135,145,.2)'; g.fillRect(-it.w / 2, -it.h / 2, it.w, it.h); }
     }
@@ -140,7 +144,7 @@ export function cut(it, x, y, r) {
 export function transform(it, m) {
   const c = Math.cos(m.rot) * m.s, s = Math.sin(m.rot) * m.s, f = (x, y) => [m.cx + (x - m.cx) * c - (y - m.cy) * s + m.dx, m.cy + (x - m.cx) * s + (y - m.cy) * c + m.dy], o = { ...it }, r2 = v => Math.round(v * 100) / 100;
   if (it.t === 's' || it.t === 'w' || it.t === 'm') { const k = it.t === 'w' ? 2 : 3; o.pts = it.pts.slice(); for (let i = 0; i < o.pts.length; i += k) { const q = f(o.pts[i], o.pts[i + 1]); o.pts[i] = r2(q[0]); o.pts[i + 1] = r2(q[1]); } o.w = it.w * m.s; if (it.e) o.e = it.e.map(([r, ...q]) => { const n = [r * m.s]; for (let i = 0; i < q.length; i += 2) n.push(...f(q[i], q[i + 1]).map(r2)); return n; }); }
-  else { [o.x, o.y] = f(it.x, it.y); o.w = it.w * m.s; o.h = it.h * m.s; o.rot = (it.rot || 0) + m.rot; if (it.size) o.size = it.size * m.s; }
+  else { [o.x, o.y] = f(it.x, it.y); o.w = it.w * m.s; o.h = it.h * m.s; o.rot = (it.rot || 0) + m.rot; if (it.size) o.size = it.size * m.s; if (it.q) o.q = it.q * m.s; }
   return o;
 }
 
