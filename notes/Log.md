@@ -15,3 +15,4 @@
 - White and very pale paint now shows on colored covers and pages with every brush.
 - Added the smudge tool. It works on ink, paint, stickers, photos and text, and leaves printed lines alone.
 - Added 14 washi tape patterns and a picker that shows them as real tape.
+- Added 66 picture stickers and 18 labels, and sorted the sticker picker into tabs.

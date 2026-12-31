@@ -3,7 +3,7 @@ import { now, uid } from './merge.js';
 import { size, PAPERS, pageLabel } from './templates.js';
 import { drawCurl } from './curl.js';
 import * as D from './draw.js';
-import { NAMES, WORD_NAMES, wordOf, ratio, stickerBitmap } from './stickers.js';
+import { STICKER_GROUPS, WORD_NAMES, wordOf, ratio, stickerBitmap } from './stickers.js';
 import { el, btn, sheet, toast, swatches } from './ui.js';
 import * as fonts from './fonts.js';
 import { drawSmudged, forgetSmudges, liveSmudge } from './smudge.js';
@@ -333,7 +333,9 @@ function closeText() {
 function place(item) { const cx = (stage.clientWidth / 2 - V.x) / V.s, cy = (stage.clientHeight / 2 - V.y) / V.s; const n = { rot: 0, ...item, id: uid(), z: newZ(), x: Math.min(W - 60, Math.max(60, cx)), y: Math.min(H - 60, Math.max(60, cy)) }; put(n.id, n); commit(); S.tool = 'select'; pick([n.id]); toolbar(); }
 function stickerSheet() {
   const cell = n => { const c = el('canvas', { width: 160 * ratio(n), height: 160 }), go = () => { const b = stickerBitmap(n, go); if (b) c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); }; go(); return el('button', { type: 'button', class: 'stk', 'aria-label': wordOf(n)?.[0] || n, onclick: () => { d.close(); const w = wordOf(n); place({ t: 'k', name: n, h: w ? 52 : 130, w: (w ? 52 : 130) * ratio(n) }); } }, c); };
-  const d = sheet('Stickers', el('h3', {}, 'Labels'), el('div', { class: 'stks words' }, WORD_NAMES.map(cell)), el('h3', {}, 'Pictures'), el('div', { class: 'stks' }, NAMES.map(cell)));
+  const tabs = el('div', { class: 'seg wrap' }), out = el('div', {}), all = [['Labels', WORD_NAMES], ...STICKER_GROUPS];
+  const show = name => { const [k, l] = all.find(a => a[0] === name) || all[1]; S.stickers = k; keep(); tabs.replaceChildren(...all.map(([n]) => btn(n, () => show(n), { on: n === k }))); out.className = 'stks' + (k === 'Labels' ? ' words' : ''); out.replaceChildren(...l.map(cell)); };
+  const d = sheet('Stickers', tabs, out); show(S.stickers);
 }
 export async function addPhoto(file) {
   try {

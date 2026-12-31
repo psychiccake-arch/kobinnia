@@ -1,4 +1,5 @@
-// Original sticker art on a 100 x 100 canvas.
+// Original sticker art on a 100 x 100 canvas. Newer ones are in stickers2.js.
+import { more, MORE_WORDS, GROUPS } from './stickers2.js';
 const D = '#33404a';
 const face = (x, y, s = 1) => `<g fill="${D}"><circle cx="${x - 9 * s}" cy="${y}" r="${2.6 * s}"/><circle cx="${x + 9 * s}" cy="${y}" r="${2.6 * s}"/></g><path d="M${x - 4 * s} ${y + 4 * s}q${4 * s} ${5 * s} ${8 * s} 0" fill="none" stroke="${D}" stroke-width="${2.2 * s}" stroke-linecap="round"/>`;
 const petals = (n, r, d, col, cx = 50, cy = 50) => [...Array(n)].map((_, i) => `<circle cx="${cx + d * Math.cos(i / n * 6.283 - 1.57)}" cy="${cy + d * Math.sin(i / n * 6.283 - 1.57)}" r="${r}" fill="${col}"/>`).join('');
@@ -47,9 +48,11 @@ const ART = {
   notepink: '<path d="M10 10h80v58L68 90H10Z" fill="#f7c4d0"/><path d="M90 68H68v22Z" fill="#de93a7"/>',
   noteblue: '<path d="M10 10h80v58L68 90H10Z" fill="#bcdcf0"/><path d="M90 68H68v22Z" fill="#86b5d3"/>'
 };
-const WORDS = [['Today', '#d9694f'], ['To do', '#3b82a0'], ['Important', '#d9543f'], ['Birthday', '#c2578a'], ['Appointment', '#7a67b8'], ['Payday', '#4d8f6b'], ['Bill due', '#a8703a'], ['Date night', '#c2578a'], ['Day off', '#4a8fc0'], ['Laundry', '#5b6470'], ['Groceries', '#4d8f6b'], ['Workout', '#d58a1f'], ['Call', '#3b82a0'], ['School', '#7a67b8'], ['Travel', '#4a8fc0'], ['Family', '#d9694f'], ['Self-care', '#8d79c7'], ['Yay!', '#d58a1f']];
+const WORDS = [['Today', '#d9694f'], ['To do', '#3b82a0'], ['Important', '#d9543f'], ['Birthday', '#c2578a'], ['Appointment', '#7a67b8'], ['Payday', '#4d8f6b'], ['Bill due', '#a8703a'], ['Date night', '#c2578a'], ['Day off', '#4a8fc0'], ['Laundry', '#5b6470'], ['Groceries', '#4d8f6b'], ['Workout', '#d58a1f'], ['Call', '#3b82a0'], ['School', '#7a67b8'], ['Travel', '#4a8fc0'], ['Family', '#d9694f'], ['Self-care', '#8d79c7'], ['Yay!', '#d58a1f'], ...MORE_WORDS];
+Object.assign(ART, more({ face, petals, star, heart, leaf }));
 
 export const NAMES = Object.keys(ART);
+export const STICKER_GROUPS = Object.entries(GROUPS).map(([k, v]) => [k, v.split(' ')]);
 export const WORD_NAMES = WORDS.map((_, i) => 'w' + i);
 export const wordOf = n => /^w\d+$/.test(n) ? WORDS[+n.slice(1)] : null;
 export const ratio = n => { const w = wordOf(n); return w ? (w[0].length * 15 + 46) / 50 : 1; };
@@ -74,7 +77,7 @@ export function stickerBitmap(name, ready) {
     const s = document.createElement('canvas'); s.width = s.height = 400; const q = s.getContext('2d');
     q.drawImage(img, 26, 26, 348, 348); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#fff'; q.fillRect(0, 0, 400, 400);
     for (let a = 0; a < 6.28; a += .26) g.drawImage(s, Math.cos(a) * 13, Math.sin(a) * 13);
-    g.drawImage(img, 26, 26, 348, 348);
+    g.drawImage(img, 26, 26, 348, 348); s.width = s.height = 0;
     rec.c = c; rec.cbs.forEach(f => f && f());
   };
   img.src = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="348" height="348" viewBox="0 0 100 100">${ART[name]}</svg>`);

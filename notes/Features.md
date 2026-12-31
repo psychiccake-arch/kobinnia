@@ -4,7 +4,7 @@
 - Paint box with 22 brushes: watercolors, gouache, acrylic, oil, ink, spray, chalks and more. Watercolors mix where they overlap
 - Smudge tool for anything on the page, with a setting where the pencil draws and a finger always smudges
 - Watercolor paper, canvas paper and a ready-made paint book
-- Shapes, washi tape in 20 patterns, typed text in 5 fonts, photos, 39 picture stickers and 18 label stickers
+- Shapes, washi tape in 20 patterns, typed text in 5 fonts, photos, 105 picture stickers in tabs and 36 label stickers
 - Her own fonts: T tool, **Font**, **Add a font**
 - Select, move, resize, turn, duplicate, undo and redo
 - 36 page layouts: calendars, trackers, lists, journaling and plain paper, on 8 paper colors
