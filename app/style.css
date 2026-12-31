@@ -68,9 +68,12 @@ h2{font:24px/1.2 Lora,serif;margin:0}h3{font-size:16px;margin:22px 0 8px}
 .thumbs canvas{width:100%;aspect-ratio:5/7;border:1px solid var(--line)}.thumbs [aria-current]{border-color:var(--pine);background:var(--pick)}
 .stks{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:6px}.stks.words{display:flex;flex-wrap:wrap}
 .stk{background:var(--bg);border:0;padding:6px;display:grid;place-items:center}.stk canvas{width:100%;display:block}.words .stk canvas{height:34px;width:auto}
+.grow{flex:1}.sheet.small{width:min(440px,calc(100vw - 24px))}
+.tour .demo{display:block;width:300px;max-width:100%;margin:6px auto 0}.tour footer{align-items:center;justify-content:space-between}.tour small{color:var(--mute)}
+.tips{list-style:none;padding:0!important;margin:0!important}.tips li{display:flex;gap:14px;align-items:flex-start;margin:14px 0}.tips .ic{color:var(--pine)}.tips b,.tips div span{display:block}.tips div span{color:var(--mute)}
 .menu{display:grid;gap:6px}.menu button{text-align:left}
 .raw{width:100%;height:50vh}
 .toast{position:fixed;left:50%;bottom:calc(130px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:12px;background:#1b3432;color:#fff;border-radius:12px;padding:8px 10px 8px 18px;min-height:52px;max-width:calc(100vw - 24px);z-index:9}
 .toast button{background:#fff;color:var(--pine);border:0;font-weight:700}
-@media(max-width:640px){#pages{display:none}#edbar .sync b{display:none}#edbar button{padding:0 7px}#edbar{gap:0}#lib{padding-inline:16px}#shelf{grid-template-columns:repeat(2,1fr);gap:22px 18px}.two{flex-direction:column}.cover.small{width:120px}}
+@media(max-width:640px){#lib header{flex-wrap:wrap}#lib header h1{width:100%}#lib header .grow{display:none}#prev,#next{display:none}#edbar .sync b{display:none}#edbar button{padding:0 7px}#edbar{gap:0}#lib{padding-inline:16px}#shelf{grid-template-columns:repeat(2,1fr);gap:22px 18px}.two{flex-direction:column}.cover.small{width:120px}}
 @media(max-height:560px){#tools{display:flex;flex-direction:row-reverse}#opts,#toolrow{flex:1;padding-block:4px;min-height:0}}

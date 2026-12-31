@@ -7,6 +7,7 @@ import { thumb } from './draw.js';
 import { el, btn, icon, sheet, toast, swatches } from './ui.js';
 import * as ed from './editor.js';
 import * as fonts from './fonts.js';
+import { tour, seen } from './tour.js';
 
 const $ = s => document.querySelector(s), today = () => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth(), d: d.getDate() }; };
 let journal = null, list = [], at = 0;
@@ -54,7 +55,7 @@ async function openJournal(j) {
   journal = j; document.body.dataset.view = 'ed'; list = await db.pages(j.id);
   if (!list.length) { const p = mk(j.id, 1, 'lined'); await db.save('p_' + p.id, p); list = [p]; }
   const last = localStorage.getItem('at_' + j.id); await go(Math.max(0, list.findIndex(p => p.id === last)));
-  if (list.length > 1 && !localStorage.getItem('turnHint') && !document.querySelector('.toast')) { localStorage.setItem('turnHint', 1); toast('To turn the page, drag a bottom corner with your finger. Tap a corner to show arrows.', 'OK', () => {}, 12000); }
+  if (!seen() && !document.querySelector('dialog[open]')) tour(ed);
 }
 async function go(i) { at = Math.max(0, Math.min(list.length - 1, i)); localStorage.setItem('at_' + journal.id, list[at].id); await ed.open(list[at]); }
 ed.setTurner({ peek: d => list[at + d], more: () => templates(false), commit: async p => { const i = list.findIndex(x => x.id === p.id); if (journal && i >= 0) await go(i); } });
@@ -91,7 +92,7 @@ function templates(change) {
 function menu() {
   const p = ed.page, swap = async dir => { const a = list[at], b = list[at + dir], c = list[at + 2 * dir]; if (!b) return; ed.touchMeta({ order: c ? (b.meta.order + c.meta.order) / 2 : b.meta.order + dir }); await reload(a.id); };
   const it = (l, f, o) => btn(l, () => { d.close(); f(); }, o), other = ed.finger() === 'draw' ? 'move' : 'draw';
-  const d = sheet('Page', el('div', { class: 'menu' }, it(other === 'move' ? 'Use fingers to move the page (pen draws)' : 'Use fingers to draw too', () => { ed.setFinger(other); toast(other === 'move' ? 'One finger now moves the page. Your pen draws.' : 'Fingers draw now. Use two fingers to move or zoom.'); }), it('Fit page to screen', ed.fit), it('Change layout, paper or date', () => templates(true)), it('Share or save as picture', ed.sharePicture),
+  const d = sheet('Page', el('div', { class: 'menu' }, it(other === 'move' ? 'Use fingers to move the page (pen draws)' : 'Use fingers to draw too', () => { ed.setFinger(other); toast(other === 'move' ? 'One finger now moves the page. Your pen draws.' : 'Fingers draw now. Use two fingers to move or zoom.'); }), it('How to use Kobinnia', () => tour(ed)), it('Fit page to screen', ed.fit), it('Change layout, paper or date', () => templates(true)), it('Share or save as picture', ed.sharePicture),
     it('Copy this page', async () => { await ed.flush(); const b = list[at + 1]?.meta.order ?? p.meta.order + 2, n = { id: uid(), jid: p.jid, meta: { ...p.meta, order: (p.meta.order + b) / 2, u: now() }, items: structuredClone(p.items) }; await db.save('p_' + n.id, n); reload(n.id); }),
     it('Move page earlier', () => swap(-1), { disabled: at < 1 }), it('Move page later', () => swap(1), { disabled: at >= list.length - 1 }),
     it('Delete page', async () => { ed.touchMeta({ del: true }); await reload(''); toast('Page deleted', 'Undo', async () => { const c = await db.get('p_' + p.id); await db.save('p_' + p.id, { ...c, meta: { ...c.meta, del: false, u: now(c.meta.u) } }); if (journal?.id === p.jid) reload(p.id); }, 10000); }, { class: 'danger' })));
@@ -126,7 +127,7 @@ async function syncSheet() {
 
 // ---------- start ----------
 const syncBtn = () => el('button', { type: 'button', class: 'sync', onclick: syncSheet }, icon('cloud'), el('b'));
-$('#lib header').append(syncBtn());
+$('#lib header').append(el('div', { class: 'grow' }), btn('How to use', () => tour(ed)), syncBtn());
 $('#edbar').append(btn('All journals', library, { icon: 'back' }), el('button', { type: 'button', id: 'where', onclick: overview }), el('div', { class: 'grow' }), ...[['undo', 'Undo', () => ed.doUndo()], ['redo', 'Redo', () => ed.doUndo(false)], ['prev', 'Previous page', () => ed.turnPage(-1), 'back'], ['next', 'Next page', () => ed.turnPage(1), 'next'], ['pages', 'All pages', overview], ['plus', 'Add a page', () => templates(false)], ['more', 'Page options', menu]].map(([id, n, f, i]) => { const b = btn(n, f, { icon: i || id }); b.id = id; return b; }), syncBtn());
 let rt; db.bus.addEventListener('remote', e => { clearTimeout(rt); rt = setTimeout(async () => {
   if (!journal) { if (!document.querySelector('dialog')) library(); return; }

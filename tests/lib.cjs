@@ -22,12 +22,12 @@ async function start() {
   });
   await new Promise(k => s.listen(0, '127.0.0.1', k)); srv.url = `http://localhost:${s.address().port}`; srv.close = () => { s.closeAllConnections(); return new Promise(k => s.close(k)); };
   const browser = await chromium.launch({ channel: 'chrome' }); srv.browser = browser; srv.errors = [];
-  srv.device = async (o = {}) => { const c = await browser.newContext({ viewport: { width: 1024, height: 1366 }, hasTouch: true, ...o }), p = await c.newPage(); p.setDefaultTimeout(8000); p.on('pageerror', e => srv.errors.push(String(e))); p.on('console', m => m.type() === 'error' && srv.errors.push(m.text())); await open(p, srv.url); return p; };
+  srv.device = async (o = {}) => { const c = await browser.newContext({ viewport: { width: 1024, height: 1366 }, hasTouch: true, ...o }), p = await c.newPage(); if (!o.tour) await c.addInitScript(() => localStorage.setItem('tour', 1)); p.setDefaultTimeout(8000); p.on('pageerror', e => srv.errors.push(String(e))); p.on('console', m => m.type() === 'error' && srv.errors.push(m.text())); await open(p, srv.url); return p; };
   srv.end = async () => { await browser.close(); await srv.close(); };
   return srv;
 }
 const open = async (p, url) => { await p.goto(url + '/'); await p.waitForSelector('body[data-ready]'); };
-async function journal(p, name = 'Trip', kit) { await p.click('.cover.new'); await p.fill('[aria-label="Journal name"]', name); if (kit) await p.selectOption('.form select', kit); await p.click('text=Create journal'); await p.waitForSelector('body[data-view=ed]'); await p.waitForTimeout(150); }
+async function journal(p, name = 'Trip', kit) { await p.click('.cover.new'); await p.fill('[aria-label="Journal name"]', name); if (kit) await p.selectOption('.form select', kit); await p.click('text=Create journal'); await p.waitForSelector('body[data-view=ed]'); await p.waitForFunction(async () => (await import('./editor.js')).page && document.querySelector('#where small')); await p.waitForTimeout(150); }
 // Sends pointer events in page coordinates (0-1000 x 0-1400).
 const ptr = (p, evs) => p.evaluate(async evs => {
   const st = document.querySelector('#stage'), r = st.getBoundingClientRect(), s = Math.min((r.width - 20) / 1000, (r.height - 20) / 1400), ox = r.left + (r.width - 1000 * s) / 2, oy = r.top + (r.height - 1400 * s) / 2;

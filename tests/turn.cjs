@@ -2,7 +2,7 @@ const { run, ok, journal, ptr, line, items } = require('./lib.cjs'), path = requ
 run('turn', async s => {
   const p = await s.device(), n = async () => parseInt(await p.textContent('#where small')), rest = () => p.waitForTimeout(950), shown = () => p.evaluate(() => document.querySelector('#turn').classList.contains('on'));
   const snap = async f => process.argv[2] && p.screenshot({ path: path.join(process.argv[2], f + '.png') }), drag = (x0, x1, y1 = 1370) => [['down', 'touch', 1, x0, 1375], ...[1, 2, 3, 4, 5, 6].flatMap(i => [['wait', 16], ['move', 'touch', 1, x0 + (x1 - x0) * i / 6, 1375 + (y1 - 1375) * i / 6]])];
-  await journal(p, 'Year', 'planner'); await p.waitForSelector('.toast'); await p.click('.toast button'); ok(!(await shown()), 'arrows hidden at first');
+  await journal(p, 'Year', 'planner'); ok(!(await shown()), 'arrows hidden at first');
   await ptr(p, [...drag(975, 420, 1200), ['wait', 150]]); await snap('turn-mid'); await ptr(p, [['up', 'touch', 1, 420, 1200]]); await rest(); ok(await n() === 2, 'dragging the corner turns the page', await n());
   await ptr(p, [...drag(975, 880), ['wait', 200], ['up', 'touch', 1, 880, 1370]]); await rest(); ok(await n() === 2, 'a small pull springs back');
   await ptr(p, [...drag(25, 600), ['up', 'touch', 1, 600, 1370]]); await rest(); ok(await n() === 1, 'left corner goes back', await n()); await ptr(p, [...drag(25, 600), ['up', 'touch', 1, 600, 1370]]); await rest(); ok(await n() === 1, 'nothing before the first page');

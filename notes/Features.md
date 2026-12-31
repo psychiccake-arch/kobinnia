@@ -8,4 +8,5 @@
 - Year planners made in one step, with or without every week
 - Works with no internet, syncs when it is back
 - Pages curl like a book: drag a bottom corner, or tap a corner to show arrows for a few seconds
+- A walkthrough opens the first time on each device. Replay it with **How to use**
 - Two fingers move and zoom. One finger can draw or move the page (**…** menu)
