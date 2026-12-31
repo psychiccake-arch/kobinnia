@@ -5,6 +5,13 @@ export const more = ({ face, petals, star, heart, leaf }) => {
   const ln = (d, c, w = 5, x = '') => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${x}/>`;
   const blob = (d, c) => `<path d="${d}" fill="${c}"/>`, oval = (x, y, a, b, c, t = '') => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${c}" ${t}/>`, box = (x, y, w, h, r, c) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}"/>`;
   const blush = (x, y, d) => oval(x - d, y, 5, 3.4, '#f0a3b5') + oval(x + d, y, 5, 3.4, '#f0a3b5');
+  // Stripes are worked out along the middle of the cane, so they stay even and slanted around the hook.
+  const cane = () => {
+    const R = 20, up = 52, bend = Math.PI * R, all = up + bend + 12, half = 10, path = 'M68 86V34a20 20 0 0 0-40 0v12';
+    const at = (d, side) => { let x, y, nx, ny; if (d < up) [x, y, nx, ny] = [68, 86 - d, 1, 0]; else if (d < up + bend) { const t = (d - up) / R; [nx, ny] = [Math.cos(t), -Math.sin(t)]; [x, y] = [48 + R * nx, 34 + R * ny]; } else [x, y, nx, ny] = [28, 34 + d - up - bend, -1, 0]; return (x + nx * side).toFixed(1) + ' ' + (y + ny * side).toFixed(1); };
+    let d = ''; for (let q = -20; q < all + 20; q += 16) { const a = [], b = []; for (let k = 0; k <= 8; k++) { const side = -half - 1 + k * (half + 1) / 4, lean = side * .55; a.push(at(q + lean, side)); b.unshift(at(q + 8 + lean, side)); } d += 'M' + a.concat(b).join('L') + 'Z'; }
+    return `<mask id="m">${ln(path, '#fff', half * 2)}</mask>` + ln(path, '#b8323b', half * 2 + 3.6) + ln(path, '#fff8f5', half * 2) + `<path mask="url(#m)" d="${d}" fill="#dc4a52"/>`;
+  };
   return {
     // nature
     sunflower: ln('M50 96V60', '#4d8f6b', 6) + leaf('#6fae88', 'translate(50 94) rotate(60) scale(.8)') + petals(13, 9, 26, '#f2b63c', 50, 40) + '<circle cx="50" cy="40" r="20" fill="#7a4d28"/>' + dots('#a8703a', 2.2, [42, 34], [50, 30], [58, 34], [40, 43], [50, 40], [60, 43], [45, 50], [55, 50]),
@@ -72,7 +79,7 @@ export const more = ({ face, petals, star, heart, leaf }) => {
     ghost: blob('M14 88V46C14 2 86 2 86 46v42q-6 8-12 0-6-8-12 0-6 8-12 0-6-8-12 0-6 8-12 0-6-8-12 0Z', '#e8e6f4') + face(50, 44, 1.2) + blush(50, 54, 24),
     xmastree: box(43, 80, 14, 14, 2, '#7a4d28') + blob('M50 10L76 40H64l20 22H70l20 22H10l20-22H16l20-22H24Z', '#4d8f6b') + star(5, 9, 4, '#f2b63c', 50, 12) + dots('#d9543f', 4.500, [44, 36], [34, 72], [66, 58]) + dots('#f2b63c', 4.500, [58, 46], [42, 56], [54, 76]) + dots('#9cc6e4', 4.500, [74, 76]),
     snowman: '<circle cx="50" cy="70" r="26" fill="#e2eef6"/><circle cx="50" cy="36" r="19" fill="#eef6fb"/>' + ln('M26 66L8 52M74 66l18-14', '#7a4d28', 5) + box(28, 14, 44, 7, 3, D) + box(36, 0, 28, 17, 3, D) + dots(D, 2.4, [42, 31], [56, 31]) + blob('M48 35l17 4-17 3Z', '#dd7a3b') + ln('M36 52q14 7 28 0M62 54l5 14', '#d9543f', 7) + dots(D, 3, [50, 70], [50, 82]),
-    candycane: ln('M66 90V34a18 18 0 0 0-36 0v6', '#e3c4c4', 19) + ln('M66 90V34a18 18 0 0 0-36 0v6', '#fff', 16) + '<g stroke="#d9543f" stroke-width="8"><path d="M57 88l18-10M57 70l18-10M57 52l18-10M55 32l15-14M41 26L34 8M21.500 32l17 7"/></g>',
+    candycane: cane(),
     gingerbread: ln('M50 46v18M50 52H22M50 52h28M50 62L34 86M50 62l16 24', '#b57c4a', 20) + '<circle cx="50" cy="26" r="21" fill="#b57c4a"/>' + face(50, 24) + dots('#d9543f', 3.6, [50, 54], [50, 66]) + ln('M20 47v10M80 47v10M30 78l9 6M70 78l-9 6', '#fff', 3.6),
     easteregg: blob('M50 6c20 0 34 32 34 52S70 94 50 94 16 78 16 58 30 6 50 6Z', '#a9d6bf') + blob('M17 50l11 8 11-8 11 8 11-8 11 8 11-8q2 12 0 20l-11 8-11-8-11 8-11-8-11 8-11-8q-2-10 0-20Z', '#ee9fb6') + dots('#f2b63c', 4.500, [36, 32], [50, 26], [64, 32], [38, 84], [62, 84]),
     clover: ln('M52 54q2 24 14 38', '#3d7a59', 6) + [0, 90, 180, 270].map(a => `<g transform="translate(50 46) rotate(${a + 45}) scale(.52) translate(-50 -84)">${heart('#5a9d78')}</g>`).join(''),
