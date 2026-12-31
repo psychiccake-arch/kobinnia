@@ -9,6 +9,7 @@
 - Notes that flip up, with anything she likes underneath
 - Stencils: 24 shapes plus letters and numbers
 - Hold still at the end of a line to make it straight
+- Share or save a page or cover as a picture, sized for Instagram posts, squares and stories
 - Shapes, washi tape in 20 patterns, typed text in 5 fonts, photos, 105 picture stickers in tabs and 36 label stickers
 - Her own fonts: T tool, **Font**, **Add a font**
 - Select, move, resize, turn, duplicate, undo and redo

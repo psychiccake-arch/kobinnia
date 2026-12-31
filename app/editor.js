@@ -394,12 +394,26 @@ export async function addPhoto(file) {
     const f = Math.min(1, 480 / Math.max(c.width, c.height)) ; place({ t: 'i', asset: id, w: c.width * f, h: c.height * f });
   } catch { toast("That picture couldn't be opened. Try a JPG or PNG."); }
 }
-export async function sharePicture() {
-  finish(); const c = document.createElement('canvas'); c.width = W * 1.6; c.height = H * 1.6; const g = c.getContext('2d'), p = page;
-  const go = () => { g.setTransform(1.6, 0, 0, 1.6, 0, 0); D.drawPage(g, p, null, go); }; go(); await new Promise(r => setTimeout(r, 400)); go();
-  const blob = await new Promise(r => c.toBlob(r, 'image/png')), f = new File([blob], pageLabel(p.meta).replace(/[^\w ,-]/g, '') + '.png', { type: 'image/png' });
-  try { if (navigator.canShare?.({ files: [f] })) return await navigator.share({ files: [f] }); } catch (e) { if (e.name === 'AbortError') return; }
-  const a = el('a', { href: URL.createObjectURL(f), download: f.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9999);
+// Sizes other apps like. Instagram trims posts taller than 4:5, so the page sits on a colored background instead of being cut.
+const SHAPES = { page: ['Whole page', 0, 0], post: ['Instagram post', 1080, 1350], square: ['Square', 1080, 1080], story: ['Story or Reel', 1080, 1920] };
+const BACKS = ['#ffffff', '#f7f1e3', '#f3c6cf', '#f4e2b0', '#c9dfcf', '#cfe0ee', '#ddd2ec', '#33404a'];
+export function sharePicture() {
+  finish(); const p = page, o = { kind: 'post', back: BACKS[1], ...S.share }, name = (pageLabel(p.meta).replace(/[^\w ,-]/g, '').trim() || 'Kobinnia') + '.jpg'; if (!SHAPES[o.kind]) o.kind = 'post';
+  const c = el('canvas', { class: 'sharepic', role: 'img', 'aria-label': 'Picture to share' }), kinds = el('div', { class: 'seg wrap' }), backs = el('div', {}), can = !!navigator.canShare?.({ files: [new File(['x'], 'x.jpg', { type: 'image/jpeg' })] }); let file = null, turn = 0, wait = 0;
+  // The file is made ahead of time: iPad only opens its share menu straight after a tap.
+  const draw = () => {
+    const [, w, h] = SHAPES[o.kind], g = c.getContext('2d'), k = w ? Math.min(w * .9 / W, h * (o.kind === 'story' ? .8 : .92) / H) : 1.6, mine = ++turn; file = null; for (const b of [send, keepIt]) b.disabled = true; c.width = w || W * k; c.height = h || H * k;
+    const go = () => {
+      if (mine !== turn) return; g.setTransform(1, 0, 0, 1, 0, 0); const x = (c.width - W * k) / 2, y = (c.height - H * k) / 2;
+      if (w) { g.fillStyle = o.back; g.fillRect(0, 0, w, h); g.save(); g.shadowColor = 'rgba(20,35,40,.32)'; g.shadowBlur = 34; g.shadowOffsetY = 10; g.fillStyle = '#fff'; g.fillRect(x, y, W * k, H * k); g.restore(); }
+      g.setTransform(k, 0, 0, k, x, y); D.drawPage(g, p, null, go);
+      clearTimeout(wait); wait = setTimeout(() => c.toBlob(b => { if (mine !== turn || !b) return; file = new File([b], name, { type: 'image/jpeg' }); send.disabled = keepIt.disabled = false; }, 'image/jpeg', .94), 250); // photos may still be loading in
+    }; go();
+  };
+  const save = () => { const a = el('a', { href: URL.createObjectURL(file), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9999); };
+  const send = btn('Share', async () => { try { await navigator.share({ files: [file] }); } catch (e) { if (e.name !== 'AbortError') toast("This device wouldn't open its share menu. Save the picture instead, then post it from the app."); } }, { class: 'primary' }), keepIt = btn('Save picture', save, { class: can ? '' : 'primary' });
+  const show = () => { S.share = o; keep(); kinds.replaceChildren(...Object.entries(SHAPES).map(([k, v]) => btn(v[0], () => { o.kind = k; show(); }, { on: k === o.kind }))); backs.hidden = o.kind === 'page'; backs.replaceChildren(swatches(BACKS, o.back, (b, choosing) => { o.back = b; if (choosing) { keep(); draw(); } else show(); }, true)); draw(); };
+  const d = sheet('Share', kinds, backs, c, el('p', { class: 'hint' }, can ? 'Tap Share, then pick Instagram, Messages, Facebook or any other app on this device. To put it in your photos, tap Share and choose Save Image.' : "This browser can't open other apps. Save the picture, then add it to your post."), el('footer', {}, keepIt, can && send)); d.addEventListener('close', () => { turn++; clearTimeout(wait); }); show();
 }
 
 // ---------- scrapbook ----------

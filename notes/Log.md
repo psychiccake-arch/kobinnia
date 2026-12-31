@@ -20,3 +20,4 @@
 - Added the scrapbook tool: patterned and torn paper, photo frames, ribbon and lace, rubber stamps, clips and wax seals.
 - Added her own stickers, photo cut-outs, flip-up notes and stencils.
 - Holding still at the end of a line now makes it straight.
+- Added a Share screen with Instagram post, square and story sizes.
