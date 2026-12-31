@@ -7,7 +7,7 @@ Handwriting journal and planner web app (PWA) for one person, used on an iPad (A
 - `notes/`: Obsidian vault with the project notes.
 
 ## After every change
-1. Run the tests, in parallel: `editor`, `sync`, `fonts`, `turn`, `tour`, `cover`, `color`, `paint`, `land`, `smudge`, `tape`, `stickers`, `scrap`, `scrap2`, `straight`, `hold`, `shapes`, `update`, `share`, `find`, `fill`, `coloring`, `pdf`, `daily`, `lock`, `offline`, `shots <folder>`.
+1. Run the tests, in parallel: `editor`, `sync`, `fonts`, `turn`, `tour`, `cover`, `color`, `paint`, `land`, `smudge`, `tape`, `stickers`, `scrap`, `scrap2`, `straight`, `hold`, `shapes`, `update`, `share`, `find`, `fill`, `coloring`, `pdf`, `daily`, `lock`, `voice`, `offline`, `shots <folder>`.
 2. If any file in `app/` changed, bump `VERSION` in `app/sw.js`, or devices keep the old copy.
 3. Add an entry to `notes/Log.md`, and to `notes/Decisions.md` for a real decision.
 4. Commit and push. The user asked for this so nothing is lost.
@@ -31,5 +31,6 @@ They use the installed Chrome.
 - `spots()` in `templates.js` lists the dates on a calendar page that can be tapped. A new dated layout should add its own with `c.spot` or `c.dayspot`.
 - A fill (`t: 'f'`) is closed loops in `p`, placed under the lines around it. Coloring pages (`coloring.js`) draw their lines again on top of everything. Never change a released one. Her own layouts are `a_` docs with `jid: 'layouts'`.
 - Birthdays and dates are items in one doc, `p_dates` (`jid: 'dates'`), drawn by the layouts. A journal's passcode is `lock` on its `j_` doc, hashed. It hides pages in the app only: anything new that lists pages must skip `locked()` journals.
+- A voice note (`t: 'v'`) points at an `a_` doc with its sound in `voice` (IMA ADPCM, base64). Never change how `voice.js` reads it, or old recordings turn to noise.
 - Save on the device first, then Drive. A page is 1000 x 1400 units, or 1400 x 1000 when `meta.land` is set. Every layout needs both a portrait (`templates.js`) and a landscape (`landscape.js`) version. Never move things in an existing layout: people have written on it.
 - Changing `Code.gs.txt` means the owner must paste and redeploy it by hand, so avoid it when possible.

@@ -16,7 +16,7 @@ export function lazyThumbs() {
 
 export function words(p) { // everything on a page that can be searched
   const out = [pageLabel(p.meta)]; if (p.meta.mark?.n) out.push(p.meta.mark.n);
-  for (const i of Object.values(p.items)) { if (i.d) continue; if (i.t === 't') out.push(i.text); else if (i.t === 'k') { const w = wordOf(i.name)?.[0]; if (w) out.push(w); } } return out;
+  for (const i of Object.values(p.items)) { if (i.d) continue; if (i.t === 't') out.push(i.text); else if (i.t === 'v' && i.name) out.push(i.name); else if (i.t === 'k') { const w = wordOf(i.name)?.[0]; if (w) out.push(w); } } return out;
 }
 const plain = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 export async function search(openAt) {

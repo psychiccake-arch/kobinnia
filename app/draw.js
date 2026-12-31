@@ -6,6 +6,7 @@ import { MORE } from './tapes.js';
 import { drawSmudged } from './smudge.js';
 import { drawPaper, drawFlap, drawFramed, isRibbon, drawRibbon, isScrap, scrapBitmap } from './scrap.js';
 import { through } from './stencils.js';
+import { drawVoice } from './voice.js';
 import { quad, isPaint, mixes, drawPaint } from './paint.js';
 
 const bares = new WeakMap(), paths = new WeakMap(), pics = new Map();
@@ -103,6 +104,7 @@ export function drawItem(g, it, dark, redraw) {
       g.font = `${it.size}px "${it.font}", Nunito`; g.fillStyle = it.c; g.textBaseline = 'middle';
       wrap(g, it.text, it.w).forEach((l, i) => g.fillText(l, -it.w / 2, -it.h / 2 + (i + .5) * it.size * 1.3));
     } else if (it.t === 'p') it.flap ? drawFlap(g, it, lifted.has(it.id)) : drawPaper(g, it);
+    else if (it.t === 'v') drawVoice(g, it);
     else if (it.t === 'i' && it.fr) drawFramed(g, it, picture(it.asset, redraw));
     else {
       const b = it.t === 'k' ? isScrap(it.name) ? scrapBitmap(it.name, it.c, it.tx) : stickerBitmap(it.name, redraw) : picture(it.asset, redraw);

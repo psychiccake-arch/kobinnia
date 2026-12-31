@@ -21,7 +21,7 @@ async function start() {
     const f = path.join(APP, q.url.split('?')[0].replace(/\/$/, '/index.html')); if (!fs.existsSync(f)) { r.statusCode = 404; return r.end(); } r.setHeader('Content-Type', MIME[path.extname(f)] || 'text/plain'); r.end(fs.readFileSync(f));
   });
   await new Promise(k => s.listen(0, '127.0.0.1', k)); srv.url = `http://localhost:${s.address().port}`; srv.close = () => { s.closeAllConnections(); return new Promise(k => s.close(k)); };
-  const browser = await chromium.launch({ channel: 'chrome' }); srv.browser = browser; srv.errors = [];
+  const browser = await chromium.launch({ channel: 'chrome', args: ['--use-fake-device-for-media-stream'] }); srv.browser = browser; srv.errors = [];
   srv.device = async (o = {}) => { const c = await browser.newContext({ viewport: { width: 1024, height: 1366 }, hasTouch: true, ...o }), p = await c.newPage(); if (!o.tour) await c.addInitScript(() => localStorage.setItem('tour', 1)); p.setDefaultTimeout(8000); p.on('pageerror', e => srv.errors.push(String(e))); p.on('console', m => m.type() === 'error' && srv.errors.push(m.text())); await open(p, srv.url); return p; };
   srv.end = async () => { await browser.close(); await srv.close(); };
   return srv;

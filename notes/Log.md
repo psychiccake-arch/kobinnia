@@ -26,3 +26,4 @@
 - Tap a date to open its page, bookmarks, Find, shelves, favorites and Recently deleted.
 - Fill bucket, coloring pages, PDF export and her own layouts.
 - Birthdays and dates, daily question, On this day, and passcodes.
+- Voice notes, and seasonal packs of stickers, washi tape and patterned paper.

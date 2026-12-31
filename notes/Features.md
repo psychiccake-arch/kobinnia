@@ -23,7 +23,9 @@
 - A question to write about each day
 - On this day: pages from past years, and from 1 or 6 months ago
 - A passcode for any journal, with a recovery number
-- Shapes, washi tape in 20 patterns, typed text in 5 fonts, photos, 105 picture stickers in tabs and 36 label stickers
+- Voice notes up to 3 minutes, played from a button on the page, with a name that Find can search
+- Seasonal packs: 44 stickers, 8 tapes and 8 papers for spring, summer, fall, Halloween, winter holidays and Valentine's
+- Shapes, washi tape in 28 patterns, typed text in 5 fonts, photos, 149 picture stickers in tabs and 36 label stickers
 - Her own fonts: T tool, **Font**, **Add a font**
 - Select, move, resize, turn, duplicate, undo and redo
 - 36 page layouts: calendars, trackers, lists, journaling and plain paper, on 8 paper colors
