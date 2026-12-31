@@ -27,7 +27,9 @@ async function start() {
   return srv;
 }
 const open = async (p, url) => { await p.goto(url + '/'); await p.waitForSelector('body[data-ready]'); };
-async function journal(p, name = 'Trip', kit) { await p.click('.cover.new'); await p.fill('[aria-label="Journal name"]', name); if (kit) await p.selectOption('.form select', kit); await p.click('text=Create journal'); await p.waitForSelector('body[data-view=ed]'); await p.waitForFunction(async () => (await import('./editor.js')).page && document.querySelector('#where small')); await p.waitForTimeout(150); }
+// waitForFunction does not wait for async checks, so poll by hand until the editor really has a page.
+async function pageOpen(p) { for (let i = 0; i < 160; i++) { if (await p.evaluate(async () => document.body.dataset.view === 'ed' && !!(await import('./editor.js')).page)) return; await p.waitForTimeout(50); } throw Error('no page opened'); }
+async function journal(p, name = 'Trip', kit) { await p.click('.cover.new'); await p.fill('[aria-label="Journal name"]', name); if (kit) await p.selectOption('.form select', kit); await p.click('text=Create journal'); await p.waitForSelector('body[data-view=ed]'); await pageOpen(p); await p.waitForTimeout(150); }
 // Sends pointer events in page coordinates (0-1000 x 0-1400).
 const ptr = (p, evs) => p.evaluate(async evs => {
   const st = document.querySelector('#stage'), r = st.getBoundingClientRect(), s = Math.min((r.width - 20) / 1000, (r.height - 20) / 1400), ox = r.left + (r.width - 1000 * s) / 2, oy = r.top + (r.height - 1400 * s) / 2;
@@ -37,4 +39,4 @@ const line = (type, id, pts) => [['down', type, id, ...pts[0]], ...pts.slice(1).
 const items = p => p.evaluate(async () => { const e = await import('./editor.js'); await e.flush(); return Object.values(e.page.items).filter(i => !i.d); });
 let fails = 0; const ok = (c, m, x) => { console.log((c ? 'ok   ' : 'FAIL ') + m + (c || x === undefined ? '' : ' :: ' + JSON.stringify(x))); if (!c) fails++; };
 const run = async (name, fn) => { const s = await start(); try { await fn(s); ok(!s.errors.length, 'no page errors', s.errors); } catch (e) { ok(false, name + ' crashed: ' + e.stack.slice(0, 700)); } await s.end(); console.log(name + (fails ? ': FAILED' : ': passed')); process.exit(fails ? 1 : 0); };
-module.exports = { run, ok, open, journal, ptr, line, items, fakeDrive };
+module.exports = { pageOpen, run, ok, open, journal, ptr, line, items, fakeDrive };

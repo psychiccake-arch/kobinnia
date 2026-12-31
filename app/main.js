@@ -28,13 +28,14 @@ async function editJournal(j) {
   const name = el('input', { type: 'text', value: f.title, placeholder: 'Name', maxLength: 60, 'aria-label': 'Journal name', oninput: () => { f.title = name.value; draw(); } });
   const prev = el('div', { class: 'cover small' }, el('span')), cols = el('div'), pats = el('div', { class: 'seg wrap' }), kind = el('div', { class: 'seg wrap' }), own = el('div'), go = btn('', () => save(f.art && !drawn), { class: 'primary' }), redo = btn('Edit drawing', () => save(true));
   const look = () => ({ order: 1, tpl: 'cover', paper: darkCover(f.color) ? 'Night' : 'White', opt: { color: f.color, pat: f.pat, title: f.plate ? f.title.trim() || 'My journal' : '' } });
-  const draw = () => {
+  let soon = 0; const live = () => { soon ||= requestAnimationFrame(() => { soon = 0; draw(true); }); };
+  const draw = keepColors => {
     prev.style.backgroundImage = cover(f.color, f.pat);
     if (f.art) { const c = el('canvas'); thumb(c, { meta: look(), items: drawn?.items || {} }, 150); prev.replaceChildren(c); } else prev.replaceChildren(el('span', {}, f.title || 'My journal'));
     kind.replaceChildren(...[[false, 'Ready-made'], [true, 'Draw my own']].map(([v, l]) => btn(l, () => { f.art = v; draw(); }, { on: f.art === v })));
     own.replaceChildren(...(f.art ? [el('p', { class: 'hint' }, 'Pick a background color and pattern, then draw on top with pens, stickers, photos and text.'), el('label', { class: 'chk' }, el('input', { type: 'checkbox', checked: f.plate, onchange: e => { f.plate = e.target.checked; draw(); } }), 'Show the name on the cover')] : []));
     go.firstChild.textContent = f.art && !drawn ? (j ? 'Draw cover' : 'Create and draw cover') : j ? 'Save' : 'Create journal'; redo.hidden = !(f.art && drawn);
-    cols.replaceChildren(swatches(COLORS, f.color, c => { f.color = c; draw(); }, true));
+    if (!keepColors) cols.replaceChildren(swatches(COLORS, f.color, (c, choosing) => { f.color = c; choosing ? live() : draw(); }, true));
     pats.replaceChildren(...PATTERNS.map(p => btn(p[0].toUpperCase() + p.slice(1), () => { f.pat = p; draw(); }, { on: p === f.pat })));
   };
   const kit = el('select', { onchange: e => f.kit = e.target.value }, [['lined', 'Lined notebook'], ['dots', 'Dot grid notebook'], ['blank', 'Blank notebook'], ['planner', 'Year planner: year + 12 months'], ['weeks', 'Full planner: year, months + every week']].map(([v, l]) => el('option', { value: v }, l)));

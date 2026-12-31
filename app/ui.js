@@ -21,5 +21,8 @@ export function toast(msg, action, fn, ms = 6000) {
   const t = el('div', { class: 'toast', role: 'status' }, el('span', {}, msg), action && btn(action, () => { t.remove(); fn(); }));
   document.body.append(t); tt = setTimeout(() => t.remove(), ms);
 }
+// While the any-color picker is open its input must stay on the page, or the picker closes.
+// So pick(color, true) means "still choosing": update the result, but don't rebuild this row.
+const choosing = (e, pick) => { const l = e.target.parentNode; l.style.setProperty('--c', e.target.value); l.parentNode?.querySelectorAll('[aria-pressed=true]').forEach(b => b.setAttribute('aria-pressed', 'false')); pick(e.target.value, true); };
 export const swatches = (list, cur, pick, custom) => el('div', { class: 'sw' }, ...list.map(c => el('button', { type: 'button', class: 'dot', style: `--c:${c}`, 'aria-label': 'Color ' + c, 'aria-pressed': String(c === cur), onclick: () => pick(c) })),
-  custom && el('label', { class: 'dot any', style: `--c:${list.includes(cur) ? 'transparent' : cur}`, title: 'Any color' }, el('input', { type: 'color', value: cur, 'aria-label': 'Any color', onchange: e => pick(e.target.value) })));
+  custom && el('label', { class: 'dot any', style: `--c:${list.includes(cur) ? 'transparent' : cur}`, title: 'Any color' }, el('input', { type: 'color', value: cur, 'aria-label': 'Any color', oninput: e => choosing(e, pick), onchange: e => choosing(e, pick) })));

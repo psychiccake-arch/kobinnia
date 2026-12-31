@@ -9,3 +9,4 @@
 - Added a first-time walkthrough: page turning, arrows, pencil or finger choice, tools and sync. It shows once per device.
 - Phones: hid the top-bar page arrows and fixed the journal list buttons running off the screen.
 - She can draw her own journal covers. Pick **Draw my own** when making or editing a journal.
+- Fixed the any-color picker closing while dragging, on covers and for every tool.

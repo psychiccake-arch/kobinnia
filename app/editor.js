@@ -294,11 +294,12 @@ addEventListener('pagehide', flush); document.addEventListener('visibilitychange
 
 // ---------- text ----------
 function textAt(x, y) { const h = D.sorted(page).reverse().find(i => i.t === 't' && D.hit(i, x, y, 6)); if (h) return editText(h); const w = Math.max(200, Math.min(520, W - x - 30)); editText({ t: 't', text: '', ...S.text, w, h: S.text.size * 1.3, x: Math.min(x, W - w - 10) + w / 2, y, rot: 0 }); }
+let toolsAt = -1e4; document.querySelector('#tools').addEventListener('pointerdown', () => toolsAt = performance.now(), true);
 function editText(it) {
   closeText(); const a = el('textarea', { value: it.text, spellcheck: true, 'aria-label': 'Text', placeholder: 'Type or write here' }); editing = { id: it.id, it: { ...it }, a }; stage.append(a);
   const top = it.y - it.h / 2;
   editing.place = () => { const i = editing.it; a.style.cssText = `left:${V.x + (i.x - i.w / 2) * V.s}px;top:${V.y + top * V.s}px;width:${i.w * V.s + 4}px;font:${i.size * V.s}px/1.3 "${i.font}",Nunito;color:${i.c};`; a.style.height = '0'; a.style.height = a.scrollHeight + 'px'; };
-  a.addEventListener('input', editing.place); a.addEventListener('blur', () => setTimeout(() => { if (editing?.a === a && !document.activeElement?.closest?.('#tools,dialog')) closeText(); }, 150));
+  a.addEventListener('input', editing.place); a.addEventListener('blur', () => setTimeout(() => { if (editing?.a === a && performance.now() - toolsAt > 700 && !document.activeElement?.closest?.('#tools,dialog')) closeText(); }, 150));
   editing.top = top; editing.place(); a.focus(); paint(); toolbar();
 }
 function closeText() {
@@ -346,7 +347,7 @@ const TOOLS = [['pen', 'Pen'], ['fine', 'Fine liner'], ['hi', 'Highlighter'], ['
 const seg = (o, k, opts, after) => el('div', { class: 'seg' }, opts.map(([v, l]) => btn(l, () => { o[k] = v; keep(); after?.(); toolbar(); }, { on: o[k] === v })));
 export function toolbar() {
   const t = S.tool, o = S[t], bar = document.querySelector('#opts'), kids = [];
-  const upd = (k, v) => { o[k] = v; if (editing) { editing.it[k] = v; editing.place(); editing.a.focus(); } keep(); toolbar(); };
+  const upd = (k, v, choosing) => { o[k] = v; if (editing) { editing.it[k] = v; editing.place(); if (!choosing) editing.a.focus(); } keep(); if (!choosing) toolbar(); };
   const slider = (k, a, b, name) => kids.push(el('label', { class: 'rng' }, el('i', { style: `--w:${Math.min(26, Math.max(2, o[k] * (k === 'size' ? .3 : V.s)))}px` }), el('input', { type: 'range', min: a, max: b, value: o[k], 'aria-label': name, oninput: e => { o[k] = +e.target.value; e.target.previousSibling?.style.setProperty('--w', Math.min(26, Math.max(2, o[k] * (k === 'size' ? .3 : V.s))) + 'px'); if (editing) { editing.it[k] = o[k]; editing.place(); } keep(); } })));
   if (sel) { const one = sel.ids.size === 1 && page.items[[...sel.ids][0]]; if (one?.t === 't') kids.push(btn('Edit text', () => { drop(); S.tool = 'text'; editText(one); }, { class: 'act' })); for (const k in selActs) kids.push(btn(k, selActs[k], { class: 'act' })); }
   else if (t === 'select') kids.push(el('span', { class: 'hint' }, 'Tap something, or circle a few things, to move them.'));
@@ -356,7 +357,7 @@ export function toolbar() {
     if (t === 'tape') kids.push(el('select', { 'aria-label': 'Tape pattern', onchange: e => upd('pat', e.target.value) }, D.TAPES.map(p => el('option', { value: p, selected: p === o.pat }, p[0].toUpperCase() + p.slice(1)))));
     if (t === 'text') kids.push(btn('Font: ' + fonts.nameOf(o.font), () => fontSheet(f => upd('font', f), o.font)));
     slider(t === 'text' ? 'size' : 'w', ...({ pen: [1, 24], fine: [1, 24], hi: [10, 70], shape: [1, 24], tape: [20, 110], text: [16, 110] }[t]), t === 'text' ? 'Text size' : 'Thickness');
-    kids.push(swatches(t === 'hi' ? HI : t === 'tape' ? ['#ee9fb6', '#d9694f', '#e8b545', '#7fb894', '#7db5d6', '#a797d8', '#8a949c'] : INK, o.c, c => upd('c', c), true));
+    kids.push(swatches(t === 'hi' ? HI : t === 'tape' ? ['#ee9fb6', '#d9694f', '#e8b545', '#7fb894', '#7db5d6', '#a797d8', '#8a949c'] : INK, o.c, (c, choosing) => upd('c', c, choosing), true));
   }
   bar.replaceChildren(...kids);
   document.querySelector('#toolrow').replaceChildren(...TOOLS.map(([k, n]) => btn(n, () => { closeText(); if (k === 'sticker') return stickerSheet(); if (k === 'photo') return file.click(); if (act) endAct(true); drop(); S.tool = k; keep(); toolbar(); }, { icon: k, on: k === t })));

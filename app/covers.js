@@ -20,7 +20,7 @@ const pics = new Map();
 export function drawCover(g, o, redraw) {
   g.fillStyle = o.color; g.fillRect(0, 0, 1000, 1400);
   const k = o.color + o.pat; let p = pics.get(k);
-  if (!p) { p = { img: new Image(), wait: [] }; pics.set(k, p); p.img.onload = () => { p.ok = true; p.wait.forEach(f => f()); p.wait = []; }; p.img.src = art(o.color, o.pat); }
+  if (!p) { if (pics.size > 40) pics.clear(); p = { img: new Image(), wait: [] }; pics.set(k, p); p.img.onload = () => { p.ok = true; p.wait.forEach(f => f()); p.wait = []; }; p.img.src = art(o.color, o.pat); }
   if (p.ok) g.drawImage(p.img, 0, 0, 1000, 1400); else if (redraw) p.wait.push(redraw);
   if (!o.title) return;
   g.font = '92px Lora'; const lines = []; let line = '';
