@@ -25,7 +25,8 @@ They use the installed Chrome.
 - Scrapbook papers, edges, frames, ribbons, stamps and clips (`scrap.js`) are saved by name. Never rename, remove or visibly change a released one.
 - Stickers are saved by name, and labels by their place in the list. Never rename or remove one, and only add labels at the end. The painted ones (`stickers4.js`) share drawing tools in `kit`, so changing a tool changes stickers already on pages.
 - `ne` on a placed sticker is its white outline: 1 is none, 0 is white. Missing means white for built-in ones and as saved for her own (`st: 1`).
-- `opt.fun` on a calendar page is the holiday look (`fun.js`). It may only fill empty space, and its pictures stay where they are once released. Moving holidays are worked out, except Lunar New Year, Passover and Hanukkah, which are a list that ends in 2040.
+- `opt.fun` on a calendar page is the holiday look (`fun.js`). It may only fill empty space, and its pictures stay where they are once released. Moving holidays are worked out, except Lunar New Year, Passover, Hanukkah, the Eids, Ramadan, Purim, Rosh Hashanah and Yom Kippur, which are lists that end in 2040, and Diwali, which ends in 2030.
+- Holidays she turns on or off are saved by name (`n` in `HOLIDAYS`, `fun.js`) as `t: 'hol'` items in `p_dates`. Never rename one.
 - Never change a washi tape pattern that is already released (`draw.js`, `tapes.js`). Add a new one.
 - A smudge (`t: 'm'`) is a path re-applied to whatever is under it, never pixels. `er: 1` marks an eraser rub over smudged paint.
 - A paint stroke stores its path, brush and seed, never pixels. Changing a brush in `paint.js` changes paintings already made with it: add a new brush instead.

@@ -33,6 +33,9 @@
 - Select, move, resize, turn, duplicate, undo and redo
 - 36 page layouts: calendars, trackers, lists, journaling and plain paper, on 8 paper colors
 - Holiday fun for calendars: a garland, pictures for each month and the holidays on their days. For one page, a new planner or a whole journal at once
+- Choose which holidays show. The big ones are on to begin with, and there are more to turn on
+- Dates and birthdays in any color, or just the words with nothing behind them
+- The version number, under the journals. Tap it to look for a new one
 - 15 holiday stickers
 - Portrait or landscape, for a whole journal or one page
 - Year planners made in one step, with or without every week

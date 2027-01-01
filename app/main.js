@@ -9,6 +9,7 @@ import * as ed from './editor.js';
 import * as fonts from './fonts.js';
 import { tour, seen } from './tour.js';
 import * as dates from './dates.js';
+import { holidaySheet } from './holidays.js';
 import { locked, unlock, setLock, forget } from './lock.js';
 import * as daily from './daily.js';
 import { makePdf, SHEETS, isPoster } from './pdf.js';
@@ -46,7 +47,7 @@ function ask() { // a question becomes the heading of a new page
   const pick = async () => { if (here) return write(here); const js = (await db.journals()).sort((a, b) => !!b.fav - !!a.fav || a.made - b.made); if (js.length === 1) return write(js[0]); if (!js.length) return words.textContent = 'Make a journal first, then come back to this question.'; body.replaceChildren(el('p', {}, 'Which journal?'), el('div', { class: 'menu' }, js.map(j => btn(called(j)[0].toUpperCase() + called(j).slice(1), () => write(j))))); };
   const body = el('div', {}, words, el('label', { class: 'chk' }, el('input', { type: 'checkbox', checked: daily.showing(), onchange: e => { daily.setShowing(e.target.checked); if (!journal) showToday(); } }), 'Show a question above my journals'), el('footer', {}, btn('Another one', () => { q = daily.question(++skip); words.textContent = q; }), btn('Write about it', pick, { class: 'primary' }))), d = sheet("Today's question", body); d.classList.add('small');
 }
-const showDates = () => dates.datesSheet(() => { if (journal) ed.refresh(); });
+const redraw = () => { if (journal) ed.refresh(); }, showDates = () => dates.datesSheet(redraw, () => holidaySheet(redraw));
 async function editJournal(j) {
   if (j && !(await unlock(j))) return;
   const drawn = j && await db.get(coverName(j.id));
@@ -184,6 +185,7 @@ function templates(change) {
       change ? '' : el('label', {}, 'How many', el('input', { type: 'number', min: 1, max: 53, value: n, onchange: e => n = Math.min(53, Math.max(1, e.target.value | 0)) })),
       el('div', { class: 'lab' }, 'Shape', el('div', { class: 'seg' }, [[false, 'Portrait'], [true, 'Landscape']].map(([v, l]) => btn(l, () => { look.land = v; draw(); }, { on: look.land === v })))),
       el('div', { class: 'lab' }, 'Calendars', el('div', { class: 'seg' }, [[0, 'Plain'], [1, 'Holiday fun']].map(([v, l]) => btn(l, () => { o.fun = v; draw(); }, { on: (o.fun || 0) === v })))),
+      o.fun ? btn('Choose holidays', () => holidaySheet(() => { redraw(); draw(); })) : '',
       el('div', { class: 'lab' }, 'Paper', swatches(Object.values(PAPERS), PAPERS[look.paper], c => { look.paper = Object.keys(PAPERS).find(k => PAPERS[k] === c); draw(); })),
       el('div', { class: 'lab' }, 'Accent', swatches(ACCENTS, look.accent, c => { look.accent = c; draw(); })));
     out.replaceChildren(...(own.length ? [el('h3', {}, 'My layouts'), el('div', { class: 'thumbs' + (tidying ? ' gone' : '') }, own.map(l => { const c = el('canvas'); thumb(c, l, 150); return el('button', { type: 'button', 'aria-label': (tidying ? 'Remove ' : 'Use ') + l.name, onclick: () => chooseOwn(l) }, c, el('span', {}, l.name)); })), el('footer', {}, btn(tidying ? 'Done' : 'Remove some', () => { tidying = !tidying; draw(); }))] : []), ...GROUPS.flatMap(g => [el('h3', {}, g), el('div', { class: 'thumbs' }, Object.entries(TEMPLATES).filter(([, t]) => t[1] === g).map(([k, t]) => { const c = el('canvas'); thumb(c, { meta: { tpl: k, ...look, opt: o }, items: {} }, 150); return el('button', { type: 'button', onclick: () => choose(k) }, c, el('span', {}, t[0])); }))]));
@@ -214,7 +216,7 @@ async function pdfSheet() {
 function menu() {
   const p = ed.page, swap = async dir => { const a = list[at], b = list[at + dir], c = list[at + 2 * dir]; if (!b) return; ed.touchMeta({ order: c ? (b.meta.order + c.meta.order) / 2 : b.meta.order + dir }); await reload(a.id); };
   const it = (l, f, o) => btn(l, () => { d.close(); f(); }, o), MODES = { draw: ['Use fingers to draw too', 'Fingers draw now. Use two fingers to move or zoom.'], move: ['Use fingers to move the page (pen draws)', 'One finger now moves the page. Your pen draws.'], smudge: ['Use fingers to smudge (pen draws)', 'Fingers smudge now. Your pen draws. Use two fingers to move or zoom.'] };
-  const d = sheet('Page', el('div', { class: 'menu' }, ...Object.entries(MODES).filter(([k]) => k !== ed.finger()).map(([k, [l, m]]) => it(l, () => { ed.setFinger(k); ed.toolbar(); toast(m); })), it('How to use Kobinnia', () => tour(ed)), it('Fit page to screen', ed.fit), !journal.cover && it('Change layout, shape, paper or date', () => templates(true)), !journal.cover && it('Go to a date', askDate), !journal.cover && list.some(x => canBeFun(x.meta.tpl)) && it(list.some(x => canBeFun(x.meta.tpl) && !x.meta.opt?.fun) ? 'Holiday fun on every calendar' : 'Plain calendars', allFun), it('Birthdays and dates', showDates), !journal.cover && it("Today's question", ask), !journal.cover && it(p.meta.mark ? 'Change bookmark' : 'Bookmark this page', bookmark), it('Share or save a picture', ed.sharePicture), ...(journal.cover ? [] : [
+  const d = sheet('Page', el('div', { class: 'menu' }, ...Object.entries(MODES).filter(([k]) => k !== ed.finger()).map(([k, [l, m]]) => it(l, () => { ed.setFinger(k); ed.toolbar(); toast(m); })), it('How to use Kobinnia', () => tour(ed)), it('Fit page to screen', ed.fit), !journal.cover && it('Change layout, shape, paper or date', () => templates(true)), !journal.cover && it('Go to a date', askDate), !journal.cover && list.some(x => canBeFun(x.meta.tpl)) && it(list.some(x => canBeFun(x.meta.tpl) && !x.meta.opt?.fun) ? 'Holiday fun on every calendar' : 'Plain calendars', allFun), !journal.cover && list.some(x => x.meta.opt?.fun && canBeFun(x.meta.tpl)) && it('Choose holidays', () => holidaySheet(redraw)), it('Birthdays and dates', showDates), !journal.cover && it("Today's question", ask), !journal.cover && it(p.meta.mark ? 'Change bookmark' : 'Bookmark this page', bookmark), it('Share or save a picture', ed.sharePicture), ...(journal.cover ? [] : [
     it('Save journal as PDF', pdfSheet), it('Save as my layout', saveLayout),
     it('Copy this page', async () => { await ed.flush(); const b = list[at + 1]?.meta.order ?? p.meta.order + 2, n = { id: uid(), jid: p.jid, meta: { ...p.meta, order: (p.meta.order + b) / 2, u: now() }, items: structuredClone(p.items) }; await db.save('p_' + n.id, n); reload(n.id); }),
     it('Move page earlier', () => swap(-1), { disabled: at < 1 }), it('Move page later', () => swap(1), { disabled: at >= list.length - 1 }),
@@ -267,9 +269,16 @@ let rt; db.bus.addEventListener('remote', e => { clearTimeout(rt); rt = setTimeo
 await Promise.all(['400 20px Nunito', '700 20px Nunito', '20px "Patrick Hand"', '20px Caveat', '20px Lora', '20px Pacifico'].map(f => document.fonts.load(f).catch(() => {})));
 fonts.init(); await dates.load(); await library(); showSync(); sync.init(); navigator.storage?.persist?.();
 document.body.dataset.ready = 1;
+// The version this device is running, at the bottom of the journals. While a new one waits to be installed, both are stored, and the older is running.
+const version = el('button', { type: 'button', id: 'version', onclick: async () => {
+  let newest = 0; try { newest = +(await (await fetch('sw.js', { cache: 'no-store' })).text()).match(/kobinnia-(\d+)/)[1]; } catch { return toast('Could not check for a new version. Is this device online?'); }
+  const have = await running(); if (have >= newest) return toast(`Version ${have} is the newest`); const r = await navigator.serviceWorker?.getRegistration(); toast(`Version ${newest} is out. Getting it ready…`); await r?.update().catch(() => {}); if (r?.waiting) offerNew?.(r.waiting);
+} }); let offerNew = null;
+const running = async () => Math.min(...(await caches.keys()).map(k => +k.match(/^kobinnia-(\d+)$/)?.[1]).filter(Boolean)), showVersion = async () => { const v = await running().catch(() => 0); version.textContent = v && isFinite(v) ? 'Version ' + v : 'Check version'; };
+$('#shelf').after(version); showVersion(); navigator.serviceWorker?.ready.then(showVersion);
 if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller; const reg = await navigator.serviceWorker.register('sw.js').catch(() => null);
-  const offer = w => toast('A new version of Kobinnia is ready', 'Update', async () => { await ed.flush(); navigator.serviceWorker.addEventListener('controllerchange', () => location.reload()); w.postMessage('go'); }, 60000);
+  const offer = w => toast('A new version of Kobinnia is ready', 'Update', async () => { await ed.flush(); navigator.serviceWorker.addEventListener('controllerchange', () => location.reload()); w.postMessage('go'); }, 60000); offerNew = offer;
   if (reg?.waiting && had) offer(reg.waiting); // missed the message last time
   reg?.addEventListener('updatefound', () => { const w = reg.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed' && had) offer(w); }); });
   // A home screen app can stay open for days, so look again whenever she comes back to it.

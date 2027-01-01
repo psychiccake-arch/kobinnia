@@ -17,6 +17,8 @@ const UI = 'Nunito', HEAD = 'Lora';
 let jolly = null; // set while a calendar with the holiday look is being drawn
 const on = (y, m, d) => jolly ? fun.mixed(mine(y, m, d), y, m, d) : mine(y, m, d);
 
+// Her dates can be any color: a very light one gets an outline, and a dark one gets white words. 'none' is just the words.
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), pale = h => Math.min(...rgb(h)) > 225, deep = h => { const [r, a, b] = rgb(h); return r * .3 + a * .59 + b * .11 < 120; };
 function kit(g, o) {
   const dark = isDark(o.paper), c = {
     g, o, ink: dark ? '#eef0f8' : '#2b3338', mute: dark ? '#aab1c8' : '#6d777c',
@@ -31,7 +33,7 @@ function kit(g, o) {
       if (!l.length) return; g.save(); g.font = `400 15px ${UI}`; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; const wide = t => g.measureText(t).width, extra = l.length - max;
       const all = extra <= 0 ? l : max < 2 ? [{ ...l[0], tail: ` +${extra}` }] : [...l.slice(0, max - 1), { c: '#d8d2c4', n: `+${extra + 1} more` }], each = row ? Math.min(230, w / all.length) : w;
       const boxes = all.map(e => { let s = e.n; const tail = e.tail || '', room = each - 16 - wide(tail); let px = 15; if (e.fun) while (px > 10 && wide(s) > room) g.font = `400 ${px -= .5}px ${UI}`; const back = () => g.font = `400 15px ${UI}`; if (wide(s) > room) { while (s.length > 1 && wide(s + '…') > room) s = s.slice(0, -1); s = s.trimEnd() + '…'; } const r = { c: e.c, s: s + tail, px, w: row ? wide(s + tail) + 14 : each - 2 }; back(); return r; });
-      let px = row ? x + w - boxes.reduce((n, b) => n + b.w + 5, -5) : x; boxes.forEach((b, i) => { const py = row ? y : y - (boxes.length - i) * 23; c.box(px, py, b.w, 21, 6, b.c); g.fillStyle = '#20302f'; g.font = `400 ${b.px}px ${UI}`; g.fillText(b.s, px + 7, py + 15.5); if (row) px += b.w + 5; }); g.restore();
+      let px = row ? x + w - boxes.reduce((n, b) => n + b.w + 5, -5) : x; boxes.forEach((b, i) => { const py = row ? y : y - (boxes.length - i) * 23; const bare = b.c === 'none'; if (!bare) c.box(px, py, b.w, 21, 6, b.c); if (!bare && pale(b.c)) { g.strokeStyle = '#9aa5a3'; g.lineWidth = 1.2; g.beginPath(); g.roundRect(px + .6, py + .6, b.w - 1.2, 19.8, 5.4); g.stroke(); } g.fillStyle = bare ? c.ink : deep(b.c) ? '#fff' : '#20302f'; g.font = `400 ${b.px}px ${UI}`; g.fillText(b.s, px + 7, py + 15.5); if (row) px += b.w + 5; }); g.restore();
     },
     deco(m, x, y) { if (jolly && !o.spots) fun.small(g, m, x, y, 37, dark, jolly.redraw); },
     dayspot(x, y, w, h, d) { c.spot(x, y, w, h, 'day', d.getDate(), d.getMonth(), d.getFullYear()); },
@@ -73,7 +75,7 @@ function mini(c, y, m, x, top, w, size, head = true) {
   const o = c.o, cw = w / 7, off = (new Date(y, m, 1).getDay() - first(o) + 7) % 7;
   c.spot(x, top - size * 1.4, w, size * 1.9, 'month', 1, m, y); if (head) { c.text(MONTHS[m], x + 4, top, size * 1.35, { b: 1, c: c.accent }); if (jolly && !o.spots) fun.small(c.g, m, x + w - size * 1.9, top - size * 1.45, size * 1.8, isDark(o.paper), jolly.redraw); }
   names(o).forEach((n, i) => c.text(n[0], x + cw * (i + .5), top + size * 1.7, size * .8, { al: 'center', c: c.mute }));
-  for (let d = 1; d <= dim(y, m); d++) { const k = d - 1 + off, e = on(y, m, d)[0]; if (e) { c.g.save(); c.g.globalAlpha = .75; c.g.fillStyle = e.c; c.g.beginPath(); c.g.arc(x + cw * (k % 7 + .5), top + size * (2.78 + 1.4 * (k / 7 | 0)), size * .66, 0, 7); c.g.fill(); c.g.restore(); } c.spot(x + cw * (k % 7), top + size * (2.1 + 1.4 * (k / 7 | 0)), cw, size * 1.4, 'day', d, m, y); c.text(d, x + cw * (k % 7 + .5), top + size * (3.1 + 1.4 * (k / 7 | 0)), size * .92, { al: 'center' }); }
+  for (let d = 1; d <= dim(y, m); d++) { const k = d - 1 + off, day = on(y, m, d), e = day.find(v => v.c !== 'none'); if (e) { c.g.save(); c.g.globalAlpha = .75; c.g.fillStyle = e.c; c.g.beginPath(); c.g.arc(x + cw * (k % 7 + .5), top + size * (2.78 + 1.4 * (k / 7 | 0)), size * .66, 0, 7); c.g.fill(); if (pale(e.c)) { c.g.strokeStyle = '#7f8b89'; c.g.lineWidth = 1.3; c.g.stroke(); } c.g.restore(); } c.spot(x + cw * (k % 7), top + size * (2.1 + 1.4 * (k / 7 | 0)), cw, size * 1.4, 'day', d, m, y); c.text(d, x + cw * (k % 7 + .5), top + size * (3.1 + 1.4 * (k / 7 | 0)), size * .92, { al: 'center', b: !e && day.length ? 1 : 0, ...(e && (isDark(o.paper) || deep(e.c)) ? { c: deep(e.c) ? '#fff' : '#20302f' } : {}) }); }
 }
 function month(c, x, y, w, h) {
   const { o, g } = c, off = (new Date(o.y, o.m, 1).getDay() - first(o) + 7) % 7, n = dim(o.y, o.m), rows = Math.ceil((off + n) / 7), cw = w / 7, rh = (h - 40) / rows;

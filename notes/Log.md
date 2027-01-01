@@ -37,3 +37,6 @@
 - The page arrows in the bottom corners now always show, and are bigger and easier to tap. Quick taps during a page turn are no longer lost, and a tap that slides a little still counts.
 - Fixed the All pages button in the top bar opening in "pick pages to delete".
 - Calendars can have a holiday look, with pictures and holidays for each month, and there are 15 new holiday stickers. Turn it on under **Calendars** when adding or changing a page, or for a whole journal with **Holiday fun on every calendar** in the … menu.
+- Holidays can be chosen one by one, from **Birthdays and dates** or the … menu. Only the big ones are on to begin with.
+- Birthdays and dates can be any color, or just the words with nothing behind them. It shows that way every year.
+- The version number is under the journals. Tap it to check for a new version.

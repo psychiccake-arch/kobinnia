@@ -92,3 +92,6 @@ h2{font:24px/1.2 Lora,serif;margin:0}h3{font-size:16px;margin:22px 0 8px}
 .toast button{background:#fff;color:var(--pine);border:0;font-weight:700}
 @media(max-width:640px){#marks button{width:18px;font-size:11px;min-height:44px}#marks [aria-current]{width:23px}#lib header{flex-wrap:wrap;justify-content:flex-start;gap:8px}#lib header button{padding:0 11px}#lib header h1{width:100%}#lib header .grow{display:none}#prev,#next,#share{display:none}#edbar .sync b{display:none}#edbar button{padding:0 7px}#edbar{gap:0}#lib{padding-inline:16px}#shelf{grid-template-columns:repeat(2,1fr);gap:22px 18px}.two{flex-direction:column}.cover.small{width:120px}}
 @media(max-height:560px){#tools{display:flex;flex-direction:row-reverse}#opts,#toolrow{flex:1;padding-block:4px;min-height:0}}
+
+#version{display:block;margin:36px auto 0;min-height:44px;padding:8px 20px 16px;border:0;background:none;color:var(--mute);font:14px Nunito,sans-serif;cursor:pointer}
+.hols{gap:0}.form.hols .chk{grid-template-columns:auto 1fr auto}.hols .chk span{flex:1}.hols small{color:var(--mute);font-size:14px}
