@@ -61,26 +61,26 @@ export const wordOf = n => /^w\d+$/.test(n) ? WORDS[+n.slice(1)] : null;
 export const ratio = n => { const w = wordOf(n); return w ? (w[0].length * 15 + 46) / 50 : 1; };
 
 const cache = new Map();
-// Returns a canvas with a white die-cut edge, or null until the art has loaded.
-export function stickerBitmap(name, ready) {
-  const hit = cache.get(name); if (hit) { if (hit.c) return hit.c; hit.cbs.push(ready); return null; }
+// Returns a canvas with a white die-cut edge (or none, if plain), or null until the art has loaded. The art is the same size either way.
+export function stickerBitmap(name, ready, plain = false) {
+  const key = name + (plain ? ' plain' : ''), hit = cache.get(key); if (hit) { if (hit.c) return hit.c; hit.cbs.push(ready); return null; }
   const w = wordOf(name); if (!w && !ART[name]) return null;
   const c = document.createElement('canvas'), g = c.getContext('2d');
   if (w) {
     c.height = 150; c.width = Math.round(150 * ratio(name));
-    g.fillStyle = '#fff'; g.beginPath(); g.roundRect(0, 0, c.width, 150, 75); g.fill();
+    if (!plain) { g.fillStyle = '#fff'; g.beginPath(); g.roundRect(0, 0, c.width, 150, 75); g.fill(); }
     g.fillStyle = w[1]; g.beginPath(); g.roundRect(9, 9, c.width - 18, 132, 66); g.fill();
     g.fillStyle = '#fff'; g.font = '700 70px Nunito'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(w[0], c.width / 2, 79);
-    cache.set(name, { c }); return c;
+    cache.set(key, { c }); return c;
   }
-  const rec = { cbs: [ready] }; cache.set(name, rec);
+  const rec = { cbs: [ready] }; cache.set(key, rec);
   const img = new Image();
   img.onload = () => {
     c.width = c.height = 400;
-    const s = document.createElement('canvas'); s.width = s.height = 400; const q = s.getContext('2d');
+    if (!plain) { const s = document.createElement('canvas'); s.width = s.height = 400; const q = s.getContext('2d');
     q.drawImage(img, 26, 26, 348, 348); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#fff'; q.fillRect(0, 0, 400, 400);
-    for (let a = 0; a < 6.28; a += .26) g.drawImage(s, Math.cos(a) * 13, Math.sin(a) * 13);
-    g.drawImage(img, 26, 26, 348, 348); s.width = s.height = 0;
+    for (let a = 0; a < 6.28; a += .26) g.drawImage(s, Math.cos(a) * 13, Math.sin(a) * 13); s.width = s.height = 0; }
+    g.drawImage(img, 26, 26, 348, 348);
     rec.c = c; rec.cbs.forEach(f => f && f());
   };
   img.src = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="348" height="348" viewBox="0 0 100 100">${typeof ART[name] === 'function' ? ART[name]() : ART[name]}</svg>`);

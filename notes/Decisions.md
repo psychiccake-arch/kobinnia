@@ -13,3 +13,4 @@
 - A passcode hides a journal in the app but does not scramble the pages in Drive. Scrambling would mean a forgotten code loses the journal for good.
 - Voice notes are stored as squeezed plain sound (IMA ADPCM in an `a_` doc), not the recorder's own format. iPads and Android tablets record differently, and this plays on both. About 2.7 MB for 3 minutes.
 - Painted stickers (`stickers4.js`) are drawn by recipes in code, not stored as pictures. They add little to the download, work offline and come out the same on every device.
+- The outline choice is saved on each placed sticker (`ne`), not on the sticker itself. Everything already on a page looks the same until she changes it, and her own saved pictures are never altered.

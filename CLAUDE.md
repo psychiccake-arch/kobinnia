@@ -24,6 +24,7 @@ They use the installed Chrome.
 - `in` on an item is the flip-up note it is tucked under. `D.sorted` lists only what is showing; `D.everything` lists all. `cl` on a stroke is the stencil it was painted through. Her own stickers are `a_` docs with `jid: 'stickers'`.
 - Scrapbook papers, edges, frames, ribbons, stamps and clips (`scrap.js`) are saved by name. Never rename, remove or visibly change a released one.
 - Stickers are saved by name, and labels by their place in the list. Never rename or remove one, and only add labels at the end. The painted ones (`stickers4.js`) share drawing tools in `kit`, so changing a tool changes stickers already on pages.
+- `ne` on a placed sticker is its white outline: 1 is none, 0 is white. Missing means white for built-in ones and as saved for her own (`st: 1`).
 - Never change a washi tape pattern that is already released (`draw.js`, `tapes.js`). Add a new one.
 - A smudge (`t: 'm'`) is a path re-applied to whatever is under it, never pixels. `er: 1` marks an eraser rub over smudged paint.
 - A paint stroke stores its path, brush and seed, never pixels. Changing a brush in `paint.js` changes paintings already made with it: add a new brush instead.

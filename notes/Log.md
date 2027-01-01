@@ -32,3 +32,4 @@
 - She can pick several pages and delete them together: tap the page name at the top, then **Select pages to delete**, or use **Delete several pages** in the … menu. One Undo brings them all back.
 ## 2027-01-01
 - Added 66 stickers in a less cartoony style, in four new tabs: Watercolor flowers, Watercolor leaves, Watercolor wild and Vintage ink. All the old stickers are still there.
+- Stickers and labels can have a white outline or none. Choose it at the top of the sticker picker, or select stickers on a page and tap **Remove outline** or **White outline**. Works on her own stickers too.

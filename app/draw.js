@@ -1,6 +1,7 @@
 // Turns page items into pixels.
 import { size, drawTemplate, drawOver, isDark } from './templates.js';
 import { stickerBitmap } from './stickers.js';
+import { version } from './mine.js';
 import { get } from './store.js';
 import { MORE } from './tapes.js';
 import { drawSmudged } from './smudge.js';
@@ -107,8 +108,9 @@ export function drawItem(g, it, dark, redraw) {
     else if (it.t === 'v') drawVoice(g, it);
     else if (it.t === 'i' && it.fr) drawFramed(g, it, picture(it.asset, redraw));
     else {
-      const b = it.t === 'k' ? isScrap(it.name) ? scrapBitmap(it.name, it.c, it.tx) : stickerBitmap(it.name, redraw) : picture(it.asset, redraw);
-      if (b) { g.imageSmoothingQuality = 'high'; g.drawImage(b, -it.w / 2, -it.h / 2, it.w, it.h); }
+      const b = it.t === 'k' ? isScrap(it.name) ? scrapBitmap(it.name, it.c, it.tx) : stickerBitmap(it.name, redraw, !!it.ne) : picture(it.asset, redraw);
+      if (b && it.st && it.ne != null) { const v = version(it.asset, b, it.ne), w = it.w * v.width / b.naturalWidth, h = it.h * v.height / b.naturalHeight; g.imageSmoothingQuality = 'high'; g.drawImage(v, -w / 2, -h / 2, w, h); } // an added edge goes around the picture, so the picture stays put
+      else if (b) { g.imageSmoothingQuality = 'high'; g.drawImage(b, -it.w / 2, -it.h / 2, it.w, it.h); }
       else if (it.t === 'i') { g.fillStyle = 'rgba(120,135,145,.2)'; g.fillRect(-it.w / 2, -it.h / 2, it.w, it.h); }
     }
   }

@@ -81,7 +81,7 @@ h2{font:24px/1.2 Lora,serif;margin:0}h3{font-size:16px;margin:22px 0 8px}
 .picking button{position:relative}.picking button[aria-pressed=true]{background:#f8e4df;border-color:var(--red);outline:2px solid var(--red)}.picking button:after{content:"";position:absolute;top:14px;right:14px;width:28px;height:28px;border-radius:50%;border:2px solid var(--mute);background:#fff}.picking button[aria-pressed=true]:after{content:"✓";background:var(--red);border-color:var(--red);color:#fff;font:700 18px/24px Nunito,sans-serif;text-align:center}
 .brushes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.brushes button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px}.brushes canvas{width:100%;border-radius:6px}
 .stks{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:6px}.seg+.stks{margin-top:14px}.stks.words{display:flex;flex-wrap:wrap}
-.stk{background:var(--bg);border:0;padding:6px;display:grid;place-items:center}.stk canvas{width:100%;display:block}.words .stk canvas{height:34px;width:auto}
+.outline{margin:12px 0}.stk canvas{max-height:78px;object-fit:contain}.stk{background:var(--bg);border:0;padding:6px;display:grid;place-items:center}.stk canvas{width:100%;display:block}.words .stk canvas{height:34px;width:auto}
 .grow{flex:1}.sheet.small{width:min(440px,calc(100vw - 24px))}
 .tour .demo{display:block;width:300px;max-width:100%;margin:6px auto 0}.tour footer{align-items:center;justify-content:space-between}.tour small{color:var(--mute)}
 .tips{list-style:none;padding:0!important;margin:0!important}.tips li{display:flex;gap:14px;align-items:flex-start;margin:14px 0}.tips .ic{color:var(--pine)}.tips b,.tips div span{display:block}.tips div span{color:var(--mute)}

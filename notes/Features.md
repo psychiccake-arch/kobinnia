@@ -27,6 +27,7 @@
 - Voice notes up to 3 minutes, played from a button on the page, with a name that Find can search
 - Seasonal packs: 44 stickers, 8 tapes and 8 papers for spring, summer, fall, Halloween, winter holidays and Valentine's
 - 66 painted stickers in a more realistic style: watercolor flowers, leaves and wildlife, and vintage ink sketches
+- A white outline or no outline on any sticker or label, chosen in the picker or changed later
 - Shapes, washi tape in 28 patterns, typed text in 5 fonts, photos, 215 picture stickers in tabs and 36 label stickers
 - Her own fonts: T tool, **Font**, **Add a font**
 - Select, move, resize, turn, duplicate, undo and redo
