@@ -33,3 +33,4 @@
 ## 2027-01-01
 - Added 66 stickers in a less cartoony style, in four new tabs: Watercolor flowers, Watercolor leaves, Watercolor wild and Vintage ink. All the old stickers are still there.
 - Stickers and labels can have a white outline or none. Choose it at the top of the sticker picker, or select stickers on a page and tap **Remove outline** or **White outline**. Works on her own stickers too.
+- Fixed "Sync problem: the database connection is closing". iPads close an app's storage while it is in the background. Kobinnia now opens it again by itself. A page that cannot be saved is kept and tried again, even after turning to another page.

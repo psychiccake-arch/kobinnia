@@ -95,9 +95,12 @@ function apply(ch, side) { for (const c of ch) { const v = c[side], cur = page.i
 export function doUndo(back = true) { finish(); const from = back ? undo : redo, to = back ? redo : undo, ch = from.pop(); if (!ch) return; apply(ch, back ? 'before' : 'after'); to.push(ch); persist(); paint(); onChange(); }
 export const can = () => ({ undo: undo.length > 0, redo: redo.length > 0 });
 function persist() { unsaved = true; clearTimeout(saveT); saveT = setTimeout(flush, 500); }
+const late = new Map(); // pages that could not be saved yet
 export async function flush() {
-  clearTimeout(saveT); if (!page || !unsaved) return; unsaved = false; const p = page;
-  try { await db.save('p_' + p.id, p); } catch (e) { unsaved = true; toast('This page could not be saved. Check the free space on this device.'); }
+  clearTimeout(saveT); if (page && unsaved) { unsaved = false; late.set(page.id, page); } const list = [...late.values()]; late.clear();
+  for (const p of list) try { await db.save('p_' + p.id, p); } catch (e) { // keep it, even if she turns the page, and try again soon
+    if (!late.has(p.id)) late.set(p.id, p); clearTimeout(saveT); saveT = setTimeout(flush, 3000); toast(e?.name === 'QuotaExceededError' ? 'This page is not saved yet. Free up some space on this device.' : 'This page is not saved yet. Keep Kobinnia open while it tries again.');
+  }
 }
 const openNote = () => D.everything(page).find(i => i.flap && D.lifted.has(i.id));
 const tuck = n => { const f = openNote(); return f && D.under(f, n) ? { ...n, in: f.id } : n; };

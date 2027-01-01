@@ -8,10 +8,20 @@ const open = () => dbp ||= new Promise((ok, no) => {
     s.createIndex('jid', 'jid'); s.createIndex('dirty', 'dirty'); s.createIndex('kind', 'kind');
     r.result.createObjectStore('kv');
   };
-  r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+  r.onsuccess = () => { r.result.onclose = () => dbp = null; ok(r.result); }; r.onerror = () => no(r.error);
 });
+// iPads close the connection while the app is in the background, and every use of it fails from then on. So open a new one and try again.
+// A failed try saves nothing, so doing it twice is safe.
 async function tx(store, mode, fn) {
-  const db = await open();
+  for (let n = 0; ; n++) {
+    const used = open();
+    try { return await once(await used, store, mode, fn); } catch (e) {
+      if (n > 2 || !['InvalidStateError', 'UnknownError', 'AbortError', 'Error'].includes(e?.name)) { if (dbp === used) used.catch(() => dbp = null); throw e; }
+      if (dbp === used) { dbp = null; used.then(d => d.close(), () => {}); } await new Promise(r => setTimeout(r, n * 150));
+    }
+  }
+}
+function once(db, store, mode, fn) {
   return new Promise((ok, no) => {
     const t = db.transaction(store, mode); let out;
     t.oncomplete = () => ok(out); t.onerror = t.onabort = () => no(t.error || new Error('storage'));
