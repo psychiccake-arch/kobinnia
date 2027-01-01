@@ -6,7 +6,7 @@ import { fillAt } from './fill.js';
 import { drawCurl } from './curl.js';
 import * as D from './draw.js';
 import { STICKER_GROUPS, WORD_NAMES, wordOf, ratio, stickerBitmap } from './stickers.js';
-import { el, btn, sheet, toast, swatches } from './ui.js';
+import { icon, el, btn, sheet, toast, swatches } from './ui.js';
 import * as fonts from './fonts.js';
 import { drawSmudged, forgetSmudges, liveSmudge } from './smudge.js';
 import { STENCILS, LETTERS, stencilName, drawStencil } from './stencils.js';
@@ -106,7 +106,7 @@ const openNote = () => D.everything(page).find(i => i.flap && D.lifted.has(i.id)
 const tuck = n => { const f = openNote(); return f && D.under(f, n) ? { ...n, in: f.id } : n; };
 const newZ = () => Math.max(0, ...Object.values(page.items).map(i => i.z || 0)) + 1;
 function finish() { closeText(); if (act) endAct(true); drop(); }
-export async function open(p) { voice.stop(); if (page) { finish(); await flush(); } turn = hold = stencil = null; D.lifted.clear(); page = p; measure(); undo = []; redo = []; sel = act = batch = null; toolbar(); resize(); onChange(); }
+export async function open(p) { voice.stop(); if (page) { finish(); await flush(); } turn = hold = stencil = null; D.lifted.clear(); page = p; measure(); undo = []; redo = []; sel = act = batch = null; toolbar(); resize(); showArrows(); onChange(); }
 export const refresh = () => paint();
 export async function close() { voice.stop(); finish(); await flush(); turn = hold = stencil = null; D.lifted.clear(); showArrows(false); page = null; }
 export const touchMeta = m => { const land = 'land' in m && !!m.land !== !!page.meta.land; finish(); if (land) { const r = D.reshape(page.items, page.meta, m.land, now); page.items = r.items; m = { ...m, fit: r.fit }; undo = []; redo = []; } page.meta = { ...page.meta, ...m, u: now(page.meta.u) }; persist(); if (measure()) fit(); paint(); onChange(); };
@@ -148,13 +148,16 @@ function lasso(path) {
 }
 
 // ---------- turning pages ----------
-let turn = null, hold = null, busy = false, queued = 0, turner = null, arrowT = 0;
+let turn = null, hold = null, busy = false, queued = 0, turner = null;
 export const setTurner = t => turner = t;
-const arrows = el('div', { id: 'turn' }); stage.append(arrows);
-function showArrows(on) {
-  clearTimeout(arrowT); arrows.classList.toggle('on', !!on); if (!on) return;
-  const b = (label, dir, ic) => btn(label, () => { showArrows(true); dir > 0 && !turner.peek(1) ? turner.more() : turnPage(dir); }, { icon: ic, disabled: dir < 0 && !turner.peek(-1) });
-  arrows.replaceChildren(b('Previous page', -1, 'back'), turner.peek(1) ? b('Next page', 1, 'next') : b('Add a page', 1, 'plus')); arrowT = setTimeout(showArrows, 4000);
+// The arrows are always there. They are made once and only updated, because a tap on a button that gets replaced halfway is lost.
+// Touches on them go through the stage like a corner does, so a tap that slides a little still counts, and a drag curls the page.
+let arrowAt = 0; const go = dir => dir > 0 && !turner.peek(1) ? turner.more() : turnPage(dir), arrow = dir => btn('', () => { if (performance.now() - arrowAt > 800) go(dir); }, { icon: dir > 0 ? 'next' : 'back' }); // a click with no touch before it is a keyboard or screen reader
+const back = arrow(-1), ahead = arrow(1), arrows = el('div', { id: 'turn' }, back, ahead); stage.append(arrows);
+export function showArrows(on = true) {
+  on = on && !!page && !!turner && !solo(); arrows.classList.toggle('on', on); if (!on) return;
+  const more = !turner.peek(1), name = (b, l) => { b.title = l; b.setAttribute('aria-label', l); }; name(back, 'Previous page'); name(ahead, more ? 'Add a page' : 'Next page'); back.setAttribute('aria-disabled', String(!turner.peek(-1)));
+  if (ahead.more !== more) { ahead.more = more; ahead.replaceChildren(icon(more ? 'plus' : 'next')); }
 }
 function bitmap(p) {
   const c = document.createElement('canvas'), k = V.s * dpr; c.width = Math.ceil(W * k); c.height = Math.ceil(H * k); const g = c.getContext('2d');
@@ -173,7 +176,7 @@ async function endTurn(ok) {
     if (ms) await new Promise(done => { const t0 = performance.now(), step = n => { if (turn !== t) return done(); const q = Math.min(1, Math.max(0, (n - t0) / ms)), z = q < .5 ? 2 * q * q : 1 - 2 * (1 - q) ** 2; t.P = [from[0] + (to[0] - from[0]) * z, from[1] + (to[1] - from[1]) * z - Math.sin(Math.PI * z) * lift]; paint(false); q < 1 ? requestAnimationFrame(step) : done(); }; requestAnimationFrame(step); });
     if (turn === t && ok) await turner.commit(t.other);
   } finally { busy = false; if (turn === t) turn = null; paint(); }
-  if (arrows.classList.contains('on')) showArrows(true);
+  showArrows();
   const q = queued; queued = 0; if (q && page) turnPage(q);
 }
 export function turnPage(dir) { if (!page) return; if (busy || turn) { queued = dir; return; } if (startTurn(dir)) return endTurn(true); }
@@ -192,7 +195,7 @@ function moveHold(e) {
   const h = hold, dx = e.clientX - h.x, dy = e.clientY - h.y, t = performance.now();
   if (t > h.lt) { h.v = .6 * h.v + .4 * (e.clientX - h.lx) / (t - h.lt); h.lx = e.clientX; h.lt = t; }
   if (!h.dir) {
-    if (Math.hypot(dx, dy) < 12) return; const dir = dx < 0 ? 1 : -1;
+    const far = Math.hypot(dx, dy); if (far < 12) return; const dir = dx < 0 ? 1 : -1; if (h.zone && dir !== h.zone && far < 40) return; // a sloppy tap
     if (h.zone ? dir !== h.zone : !atFit() || Math.abs(dx) < Math.abs(dy) * 1.2) { hold = null; if (S.finger === 'move' && touches.size) { startGesture(); pinch = pinchFrom(); } return; }
     if (!startTurn(dir)) { hold = null; if (dir > 0) toast('This is the last page.', 'Add a page', () => turner.more()); return; }
     h.dir = dir;
@@ -200,8 +203,9 @@ function moveHold(e) {
   turn.P = [h.dir > 0 ? W + Math.min(0, dx) / V.s : -W + 2 * Math.max(0, dx) / V.s, H + Math.min(0, dy) / V.s * .6]; paint(false);
 }
 function endHold(ok, e) {
-  const h = hold; hold = null; if (!h.dir) { const to = ok && !h.zone && performance.now() - h.t0 < 350 && dateAt(e, true); if (to) return turner.jump(to); if (ok) { closeText(); showArrows(!arrows.classList.contains('on')); } return; }
-  const far = -h.dir * (e.clientX - h.x) / (W * V.s), v = performance.now() - h.lt > 120 ? 0 : -h.dir * h.v; endTurn(ok && (far > .3 && v > -.3 || far > .06 && v > .45));
+  const h = hold; hold = null; if (!h.dir) { const to = ok && !h.zone && performance.now() - h.t0 < 350 && dateAt(e, true); if (to) return turner.jump(to); if (ok) { closeText(); if (h.zone && performance.now() - h.t0 < 700) go(h.zone); } return; }
+  const tap = h.zone && performance.now() - h.t0 < 400 && Math.hypot(e.clientX - h.x, e.clientY - h.y) < 32;
+  const far = -h.dir * (e.clientX - h.x) / (W * V.s), v = performance.now() - h.lt > 120 ? 0 : -h.dir * h.v; endTurn(ok && (tap || far > .3 && v > -.3 || far > .06 && v > .45));
 }
 function dropHold() { if (hold?.dir) { turn = null; paint(); } hold = null; }
 
@@ -218,7 +222,7 @@ function tabAt(x, y) { return D.sorted(page).reverse().find(f => { if (!f.flap) 
 function voiceAt(x, y) { const f = D.sorted(page).reverse().find(i => ['v', 'p', 'i'].includes(i.t) && D.hit(i, x, y, 0)); if (f?.t !== 'v') return; const a = -(f.rot || 0), dx = x - f.x, dy = y - f.y, b = voice.button(f), u = dx * Math.cos(a) - dy * Math.sin(a), v = dx * Math.sin(a) + dy * Math.cos(a); return Math.hypot(u - b.x, v - b.y) < b.r + 6 / V.s ? f : undefined; }
 function flip(f) { closeText(); drop(); if (D.lifted.has(f.id)) D.lifted.delete(f.id); else { D.lifted.clear(); D.lifted.add(f.id); } forgetSmudges(); paint(); toolbar(); }
 function startAct(e) {
-  const [x, y] = toPage(e), t = e.pointerType === 'touch' && S.finger === 'smudge' && !['select', 'text', 'fill'].includes(S.tool) ? 'smudge' : S.tool, o = S[t]; closeText(true); showArrows(false);
+  const [x, y] = toPage(e), t = e.pointerType === 'touch' && S.finger === 'smudge' && !['select', 'text', 'fill'].includes(S.tool) ? 'smudge' : S.tool, o = S[t]; closeText(true);
   const tab = t === 'erase' ? null : tabAt(x, y), talk = t === 'erase' || t === 'select' || tab ? null : voiceAt(x, y);
   act = { id: e.pointerId, t0: performance.now(), touch: e.pointerType === 'touch', x0: x, y0: y, sx: e.clientX, sy: e.clientY };
   if (tab) { act.kind = 'tab'; act.note = tab; }
@@ -353,7 +357,9 @@ function zoomAt(px, py, k) { const s = Math.min(9, Math.max(.15, V.s * k)); k = 
 function pinchFrom() { const p = [...touches.values()], r = stage.getBoundingClientRect(); if (p.length === 1) return { n: 1, x: p[0].x - r.left, y: p[0].y - r.top, d: 1 }; return { n: 2, x: (p[0].x + p[1].x) / 2 - r.left, y: (p[0].y + p[1].y) / 2 - r.top, d: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) || 1 }; }
 
 stage.addEventListener('pointerdown', e => {
-  if (!page || e.target.closest('textarea,button')) return; e.preventDefault(); if (busy) return ignored.add(e.pointerId);
+  const on = e.target.closest('#turn button'), way = on === ahead ? 1 : on ? -1 : 0; if (!page || (!on && e.target.closest('textarea,button'))) return; e.preventDefault(); if (way) arrowAt = performance.now();
+  if (busy) { if (way && !penDown) turnPage(way); return ignored.add(e.pointerId); }
+  if (way && e.pointerType === 'pen') { dropHold(); try { stage.setPointerCapture(e.pointerId); } catch {} return startHold(e, way); }
   if (e.pointerType === 'pen') {
     // The palm usually lands just before the pen tip: throw that mark away.
     penDown = true; penAt = performance.now(); dropHold(); if (act?.touch) endAct(false); if (pinch) { pinch = null; endGesture(); }
@@ -361,12 +367,12 @@ stage.addEventListener('pointerdown', e => {
     if (S.finger === 'draw' && !localStorage.getItem('penHint')) { localStorage.setItem('penHint', 1); toast('Pen found. Want fingers to move the page instead of drawing?', 'Yes', () => { S.finger = 'move'; keep(); toolbar(); }, 9000); }
     try { stage.setPointerCapture(e.pointerId); } catch {} if (act) endAct(true); return startAct(e);
   }
-  if (e.pointerType === 'mouse') { if (e.button || act || hold) return; try { stage.setPointerCapture(e.pointerId); } catch {} const z = solo() ? 0 : corner(e); return z ? startHold(e, z) : startAct(e); }
+  if (e.pointerType === 'mouse') { if (e.button || act || hold) return; try { stage.setPointerCapture(e.pointerId); } catch {} const z = way || (solo() ? 0 : corner(e)); return z ? startHold(e, z) : startAct(e); }
   if (penDown || (penAt && performance.now() - penAt < 500) || (penAt && Math.max(e.width, e.height) > 70)) return ignored.add(e.pointerId);
   touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (touches.size === 1 && S.tool !== 'erase' && (tabAt(...toPage(e)) || voiceAt(...toPage(e)))) return startAct(e);
+  if (touches.size === 1 && !way && S.tool !== 'erase' && (tabAt(...toPage(e)) || voiceAt(...toPage(e)))) return startAct(e);
   if (touches.size === 1) {
-    const z = solo() ? 0 : corner(e), palm = penAt && Math.max(e.width, e.height) > 42;
+    const z = way || (solo() ? 0 : corner(e)), palm = !way && penAt && Math.max(e.width, e.height) > 42;
     if (z && palm) { touches.delete(e.pointerId); return ignored.add(e.pointerId); }
     if (z || (!solo() && S.finger === 'move' && !['text', 'select', 'smudge', 'fill'].includes(S.tool))) return startHold(e, z);
   } else dropHold();

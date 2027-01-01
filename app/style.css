@@ -40,8 +40,7 @@ h1{font:38px/1.1 Pacifico,cursive;margin:0;color:var(--pine);padding:4px 0 8px}
 #stage{position:relative;flex:1;min-height:0;overflow:hidden;background:var(--bg);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;isolation:isolate}
 #stage canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #stage textarea{position:absolute;margin:0;padding:0;border:0;outline:2px dashed #1f6f68;outline-offset:6px;background:transparent;resize:none;overflow:hidden;user-select:text;-webkit-user-select:text}
-#turn{position:absolute;inset:auto 18px 18px;display:flex;justify-content:space-between;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s}#turn.on{opacity:1;visibility:visible}#turn button{pointer-events:none;width:56px;height:56px;padding:0;display:grid;place-items:center;border-radius:50%;color:var(--pine);box-shadow:0 3px 12px rgba(20,50,48,.3)}#turn.on button{pointer-events:auto}
-@media(prefers-reduced-motion:reduce){#turn{transition:none}}
+#turn{position:absolute;inset:auto 8px 12px;display:flex;justify-content:space-between;pointer-events:none;visibility:hidden}#turn.on{visibility:visible}#turn button{position:relative;pointer-events:none;touch-action:none;width:64px;height:64px;padding:0;display:grid;place-items:center;border-radius:50%;color:var(--pine);background:rgba(251,253,252,.9);box-shadow:0 2px 10px rgba(20,50,48,.3)}#turn.on button{pointer-events:auto}#turn button:after{content:"";position:absolute;inset:-12px}#turn svg{width:30px;height:30px}#turn button:active{background:var(--pick)}#turn [aria-disabled=true]{opacity:.4}#edbar :is(#prev,#next){padding:0 14px}
 #tools{border-top:1px solid var(--line)}
 #opts,#toolrow{display:flex;align-items:center;gap:8px;overflow-x:auto;padding:6px 10px;scrollbar-width:none}
 #opts>:first-child,#toolrow>:first-child{margin-left:auto}#opts>:last-child,#toolrow>:last-child{margin-right:auto}

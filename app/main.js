@@ -244,7 +244,7 @@ async function syncSheet() {
 // ---------- start ----------
 const syncBtn = () => el('button', { type: 'button', class: 'sync', onclick: syncSheet }, icon('cloud'), el('b'));
 $('#lib header').append(el('div', { class: 'grow' }), btn('Find', () => search(openAt), { icon: 'find' }), btn('Birthdays and dates', showDates, { icon: 'cal' }), btn('Recently deleted', () => bin(library), { icon: 'bin' }), btn('How to use', () => tour(ed)), syncBtn());
-$('#edbar').append(btn('All journals', library, { icon: 'back' }), el('button', { type: 'button', id: 'where', onclick: () => overview() }), el('div', { class: 'grow' }), ...[['undo', 'Undo', () => ed.doUndo()], ['redo', 'Redo', () => ed.doUndo(false)], ['prev', 'Previous page', () => ed.turnPage(-1), 'back'], ['next', 'Next page', () => ed.turnPage(1), 'next'], ['pages', 'All pages', overview], ['plus', 'Add a page', () => templates(false)], ['share', 'Share', () => ed.sharePicture()], ['more', 'Page options', menu]].map(([id, n, f, i]) => { const b = btn(n, f, { icon: i || id }); b.id = id; return b; }), btn('Done', library, { class: 'primary done' }), syncBtn());
+$('#edbar').append(btn('All journals', library, { icon: 'back' }), el('button', { type: 'button', id: 'where', onclick: () => overview() }), el('div', { class: 'grow' }), ...[['undo', 'Undo', () => ed.doUndo()], ['redo', 'Redo', () => ed.doUndo(false)], ['prev', 'Previous page', () => ed.turnPage(-1), 'back'], ['next', 'Next page', () => ed.turnPage(1), 'next'], ['pages', 'All pages', () => overview()], ['plus', 'Add a page', () => templates(false)], ['share', 'Share', () => ed.sharePicture()], ['more', 'Page options', menu]].map(([id, n, f, i]) => { const b = btn(n, f, { icon: i || id }); b.id = id; return b; }), btn('Done', library, { class: 'primary done' }), syncBtn());
 db.bus.addEventListener('remote', async e => { if (e.detail.name === 'p_dates') { await dates.load(); if (journal) ed.refresh(); } });
 // A journal with a passcode is covered while the app is in the background, and closes again after a minute away.
 let left = 0; document.addEventListener('visibilitychange', async () => {
@@ -255,7 +255,7 @@ let rt; db.bus.addEventListener('remote', e => { clearTimeout(rt); rt = setTimeo
   if (!journal) { if (!document.querySelector('dialog')) library(); return; }
   if (journal.cover) return;
   const id = ed.page?.id, fresh = await db.pages(journal.id); if (!journal || ed.page?.id !== id) return;
-  const i = fresh.findIndex(p => p.id === id); if (i < 0) return reload(id); fresh[i] = ed.page; list = fresh; at = i; showMarks(); ed.setFinger(ed.finger()); $('#where small').textContent = `${at + 1} of ${list.length}`; $('#prev').disabled = at < 1; $('#next').disabled = at >= list.length - 1;
+  const i = fresh.findIndex(p => p.id === id); if (i < 0) return reload(id); fresh[i] = ed.page; list = fresh; at = i; showMarks(); ed.showArrows(); ed.setFinger(ed.finger()); $('#where small').textContent = `${at + 1} of ${list.length}`; $('#prev').disabled = at < 1; $('#next').disabled = at >= list.length - 1;
 }, 400); });
 await Promise.all(['400 20px Nunito', '700 20px Nunito', '20px "Patrick Hand"', '20px Caveat', '20px Lora', '20px Pacifico'].map(f => document.fonts.load(f).catch(() => {})));
 fonts.init(); await dates.load(); await library(); showSync(); sync.init(); navigator.storage?.persist?.();

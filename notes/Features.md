@@ -35,6 +35,6 @@
 - Portrait or landscape, for a whole journal or one page
 - Year planners made in one step, with or without every week
 - Works with no internet, syncs when it is back
-- Pages curl like a book: drag a bottom corner, or tap a corner to show arrows for a few seconds
+- Pages curl like a book: drag a bottom corner, or tap the arrows, which are always there
 - A walkthrough opens the first time on each device. Replay it with **How to use**
 - Two fingers move and zoom. One finger can draw or move the page (**…** menu)
