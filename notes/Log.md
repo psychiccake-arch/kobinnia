@@ -40,3 +40,4 @@
 - Holidays can be chosen one by one, from **Birthdays and dates** or the … menu. Only the big ones are on to begin with.
 - Birthdays and dates can be any color, or just the words with nothing behind them. It shows that way every year.
 - The version number is under the journals. Tap it to check for a new version.
+- Long names of birthdays and dates wrap onto more lines on calendars instead of being cut off. On week pages they also get smaller to fit.

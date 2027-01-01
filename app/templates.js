@@ -29,11 +29,23 @@ function kit(g, o) {
     },
     spot(x, y, w, h, to, d, m = o.m, yr = o.y) { o.spots?.push({ box: [x, y, w, h], to, y: yr, m, d: d || 1 }); }, // a place that leads to another page when tapped
     // Birthdays and other dates, as small colored labels. (x, y) is the bottom corner when they stack upward, the top corner when they sit in a row.
-    pills(l, x, y, w, max = 2, row = false) {
-      if (!l.length) return; g.save(); g.font = `400 15px ${UI}`; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; const wide = t => g.measureText(t).width, extra = l.length - max;
-      const all = extra <= 0 ? l : max < 2 ? [{ ...l[0], tail: ` +${extra}` }] : [...l.slice(0, max - 1), { c: '#d8d2c4', n: `+${extra + 1} more` }], each = row ? Math.min(230, w / all.length) : w;
-      const boxes = all.map(e => { let s = e.n; const tail = e.tail || '', room = each - 16 - wide(tail); let px = 15; if (e.fun) while (px > 10 && wide(s) > room) g.font = `400 ${px -= .5}px ${UI}`; const back = () => g.font = `400 15px ${UI}`; if (wide(s) > room) { while (s.length > 1 && wide(s + '…') > room) s = s.slice(0, -1); s = s.trimEnd() + '…'; } const r = { c: e.c, s: s + tail, px, w: row ? wide(s + tail) + 14 : each - 2 }; back(); return r; });
-      let px = row ? x + w - boxes.reduce((n, b) => n + b.w + 5, -5) : x; boxes.forEach((b, i) => { const py = row ? y : y - (boxes.length - i) * 23; const bare = b.c === 'none'; if (!bare) c.box(px, py, b.w, 21, 6, b.c); if (!bare && pale(b.c)) { g.strokeStyle = '#9aa5a3'; g.lineWidth = 1.2; g.beginPath(); g.roundRect(px + .6, py + .6, b.w - 1.2, 19.8, 5.4); g.stroke(); } g.fillStyle = bare ? c.ink : deep(b.c) ? '#fff' : '#20302f'; g.font = `400 ${b.px}px ${UI}`; g.fillText(b.s, px + 7, py + 15.5); if (row) px += b.w + 5; }); g.restore();
+    // Names of dates. In a day box they stack up from the bottom and wrap. In a row they sit side by side, get smaller, then use two lines.
+    pills(l, x, y, w, max = 2, row = false, tall = 0) {
+      if (!l.length) return; g.save(); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; const font = px => g.font = `400 ${px}px ${UI}`, wide = t => g.measureText(t).width, extra = l.length - max;
+      const all = extra <= 0 ? l : max < 2 ? [{ ...l[0], tail: ` +${extra}` }] : [...l.slice(0, max - 1), { c: '#d8d2c4', n: `+${extra + 1} more` }], text = e => e.n + (e.tail || '');
+      // null when it does not fit without cutting a word in two
+      const wrap = (t, room, n) => { const out = ['']; for (const v of t.split(/\s+/)) { const k = out.length - 1, j = out[k] ? out[k] + ' ' + v : v; if (wide(j) <= room) out[k] = j; else if (wide(v) > room || out.length >= n) return null; else out.push(v); } return out; };
+      const chop = (e, room, n) => { const out = [], tail = e.tail || ''; let t = e.n; while (out.length < n - 1 && wide(t + tail) > room) { let i = t.length; while (i > 1 && wide(t.slice(0, i)) > room) i--; const sp = t.lastIndexOf(' ', i); if (sp > 0) i = sp; out.push(t.slice(0, i).trim()); t = t.slice(i).trim(); } if (wide(t + tail) > room) { while (t.length > 1 && wide(t + '…' + tail) > room) t = t.slice(0, -1); t = t.trimEnd() + '…'; } return [...out, t + tail]; };
+      const fit = (e, room, tries) => { for (const [px, n] of tries) { font(px); const r = wrap(text(e), room, n); if (r) return { px, r }; } const [px, n] = tries[tries.length - 1]; font(px); return { px, r: chop(e, room, n) }; };
+      const sizes = (from, to, n) => { const o = []; for (let p = from; p >= to; p -= .5) o.push([p, n]); return o; };
+      let spare = tall ? Math.max(all.length, Math.floor((tall - 5 * all.length) / 16)) : max + 2, boxes; font(15); const need = all.map(e => wide(text(e)) + 14), roomy = need.reduce((n, v) => n + v + 5, -5) <= w, each = row ? (w - 5 * (all.length - 1)) / all.length : w - 2;
+      boxes = all.map((e, i) => { const n = Math.max(1, spare - (all.length - i - 1)), f = row ? roomy ? { px: 15, r: [text(e)] } : fit(e, each - 14, [...sizes(15, 11, 1), ...sizes(12, 10.5, 2)]) : fit(e, w - 16, [...(e.fun ? sizes(15, 10, 1) : []), ...sizes(15, all.length > 1 ? 10 : 11.5, n)]); spare -= f.r.length; font(f.px); return { ...f, c: e.c, w: row ? Math.max(...f.r.map(wide)) + 14 : each, h: row ? f.r.length > 1 ? 30 : 21 : 21 + (f.r.length - 1) * 16 }; });
+      let px = row ? x + w - boxes.reduce((n, b) => n + b.w + 5, -5) : x, up = y - boxes.reduce((n, b) => n + b.h + 2, 0);
+      for (const b of boxes) {
+        const py = row ? y - (b.h - 21) / 2 : up, bare = b.c === 'none'; if (!bare) c.box(px, py, b.w, b.h, 6, b.c); if (!bare && pale(b.c)) { g.strokeStyle = '#9aa5a3'; g.lineWidth = 1.2; g.beginPath(); g.roundRect(px + .6, py + .6, b.w - 1.2, b.h - 1.2, 5.4); g.stroke(); }
+        g.fillStyle = bare ? c.ink : deep(b.c) ? '#fff' : '#20302f'; font(b.px); b.r.forEach((t, i) => g.fillText(t, px + 7, py + (row && b.r.length > 1 ? 12.5 + i * 12.5 : 15.5 + i * 16))); if (row) px += b.w + 5; else up += b.h + 2;
+      }
+      g.restore();
     },
     deco(m, x, y) { if (jolly && !o.spots) fun.small(g, m, x, y, 37, dark, jolly.redraw); },
     dayspot(x, y, w, h, d) { c.spot(x, y, w, h, 'day', d.getDate(), d.getMonth(), d.getFullYear()); },
@@ -82,7 +94,7 @@ function month(c, x, y, w, h) {
   names(o).forEach((d, i) => { if (jolly) { g.save(); g.globalAlpha = isDark(o.paper) ? .4 : .6; c.box(x + cw * i + 1, y, cw - 2, 36, 6, fun.tone(o.m, i)); g.restore(); } else c.tint(x + cw * i + 1, y, cw - 2, 36, 6); c.text(cw > 100 ? d.slice(0, 3) : d[0], x + cw * (i + .5), y + 26, 20, { al: 'center', b: 1 }); });
   for (let k = 0; k < rows * 7; k++) {
     const cx = x + cw * (k % 7), cy = y + 40 + rh * (k / 7 | 0), d = k - off + 1;
-    if (d < 1 || d > n) { c.tint(cx + 1, cy + 1, cw - 2, rh - 2, 4, .06); if (jolly && !o.spots) fun.spare(g, cx, cy, cw, rh, o.m, k, isDark(o.paper), jolly.redraw); } else { if (jolly && !o.spots) fun.dayPic(g, cx, cy, cw, rh, o.y, o.m, d, isDark(o.paper), jolly.redraw); c.text(d, cx + 10, cy + 29, 23, { b: 1 }); c.spot(cx, cy, Math.min(cw, 64), 44, 'day', d); c.pills(on(o.y, o.m, d), cx + 4, cy + rh - 2, cw - 6, rh > 150 ? 3 : 2); }
+    if (d < 1 || d > n) { c.tint(cx + 1, cy + 1, cw - 2, rh - 2, 4, .06); if (jolly && !o.spots) fun.spare(g, cx, cy, cw, rh, o.m, k, isDark(o.paper), jolly.redraw); } else { if (jolly && !o.spots) fun.dayPic(g, cx, cy, cw, rh, o.y, o.m, d, isDark(o.paper), jolly.redraw); c.text(d, cx + 10, cy + 29, 23, { b: 1 }); c.spot(cx, cy, Math.min(cw, 64), 44, 'day', d); c.pills(on(o.y, o.m, d), cx + 4, cy + rh - 2, cw - 6, rh > 150 ? 3 : 2, false, jolly ? rh * .62 : rh - 38); }
     g.strokeStyle = c.line; g.lineWidth = 1.3; g.strokeRect(cx, cy, cw, rh);
   }
 }
