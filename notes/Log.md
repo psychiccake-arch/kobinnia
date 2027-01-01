@@ -30,3 +30,5 @@
 
 ## 2026-12-31
 - She can pick several pages and delete them together: tap the page name at the top, then **Select pages to delete**, or use **Delete several pages** in the … menu. One Undo brings them all back.
+## 2027-01-01
+- Added 66 stickers in a less cartoony style, in four new tabs: Watercolor flowers, Watercolor leaves, Watercolor wild and Vintage ink. All the old stickers are still there.

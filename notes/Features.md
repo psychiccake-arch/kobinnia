@@ -26,7 +26,8 @@
 - A passcode for any journal, with a recovery number
 - Voice notes up to 3 minutes, played from a button on the page, with a name that Find can search
 - Seasonal packs: 44 stickers, 8 tapes and 8 papers for spring, summer, fall, Halloween, winter holidays and Valentine's
-- Shapes, washi tape in 28 patterns, typed text in 5 fonts, photos, 149 picture stickers in tabs and 36 label stickers
+- 66 painted stickers in a more realistic style: watercolor flowers, leaves and wildlife, and vintage ink sketches
+- Shapes, washi tape in 28 patterns, typed text in 5 fonts, photos, 215 picture stickers in tabs and 36 label stickers
 - Her own fonts: T tool, **Font**, **Add a font**
 - Select, move, resize, turn, duplicate, undo and redo
 - 36 page layouts: calendars, trackers, lists, journaling and plain paper, on 8 paper colors
