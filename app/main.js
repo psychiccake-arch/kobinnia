@@ -1,7 +1,7 @@
 import * as db from './store.js';
 import * as sync from './sync.js';
 import { now, uid } from './merge.js';
-import { TEMPLATES, GROUPS, PAPERS, ACCENTS, pageLabel, weekStart } from './templates.js';
+import { canBeFun, TEMPLATES, GROUPS, PAPERS, ACCENTS, pageLabel, weekStart } from './templates.js';
 import { cover, darkCover, COLORS, PATTERNS } from './covers.js';
 import { thumb, reshape, textHeight } from './draw.js';
 import { el, btn, icon, sheet, toast, swatches } from './ui.js';
@@ -70,7 +70,7 @@ async function editJournal(j) {
   const year = el('input', { type: 'number', value: f.year, min: 1950, max: 2200, oninput: e => f.year = +e.target.value });
   const others = [...new Set((await db.journals()).map(x => x.shelf).filter(Boolean))].sort(), shelf = el('input', { type: 'text', value: f.shelf, maxLength: 30, placeholder: 'None', list: 'shelves', oninput: () => f.shelf = shelf.value });
   const place = [el('label', {}, 'Shelf', shelf), el('datalist', { id: 'shelves' }, others.map(o => el('option', { value: o }))), el('label', { class: 'chk' }, el('input', { type: 'checkbox', checked: f.fav, onchange: e => f.fav = e.target.checked }), 'Favorite: keep it first')];
-  const d = sheet(j ? 'Edit journal' : 'New journal', el('div', { class: 'two' }, prev, el('div', { class: 'form' }, name, way, kind, own, cols, pats, ...place, !j && el('label', {}, 'Start with', kit), !j && el('label', {}, 'Planner year', year))),
+  const d = sheet(j ? 'Edit journal' : 'New journal', el('div', { class: 'two' }, prev, el('div', { class: 'form' }, name, way, kind, own, cols, pats, ...place, !j && el('label', {}, 'Start with', kit), !j && el('label', {}, 'Planner year', year), !j && el('label', { class: 'chk' }, el('input', { type: 'checkbox', onchange: e => f.fun = e.target.checked ? 1 : 0 }), 'Holiday fun on the calendars'))),
     el('footer', {}, j && btn('Delete journal', async () => { d.close(); await db.save('j_' + j.id, { ...j, del: true, u: now(j.u) }); library(); toast(`Deleted ${j.title ? `"${j.title}"` : 'the journal'}`, 'Undo', async () => { const c = await db.get('j_' + j.id); await db.save('j_' + j.id, { ...c, del: false, u: now(c.u) }); library(); }, 10000); }, { class: 'danger' }),
       j && btn(j.lock ? 'Change passcode' : 'Add a passcode', async () => { d.close(); setLock(await db.get('j_' + j.id), library); }), redo, go));
   async function save(paint) {
@@ -84,7 +84,7 @@ async function editJournal(j) {
 }
 const make = (jid, order, tpl, opt = {}, look = {}) => ({ id: uid(), jid, meta: { order, tpl, paper: 'White', accent: ACCENTS[2], ...look, opt: { ...today(), ...opt }, u: now() }, items: {} });
 function starter(jid, f) {
-  const mk = (a, b, c, d, look) => make(a, b, c, d, { land: f.land, ...look });
+  const mk = (a, b, c, d, look) => make(a, b, c, { ...d, ...(f.fun ? { fun: 1 } : {}) }, { land: f.land, ...look });
   if (f.kit === 'paint') return [...Array(10)].map((_, i) => mk(jid, i + 1, 'watercolor'));
   if (f.kit !== 'planner' && f.kit !== 'weeks') return [mk(jid, 1, f.kit)];
   const y = Math.min(2200, Math.max(1950, f.year || today().y)), out = [mk(jid, 1, 'year', { y, m: 0, d: 1 })]; let w = weekStart({ y, m: 0, d: 1 });
@@ -116,7 +116,7 @@ async function goTo(t) {
   if (!journal || journal.cover) return; await ed.flush(); list = await db.pages(journal.id); const from = list.find(p => p.id === ed.page.id), p = pageFor(list, t, from);
   if (p) { await go(list.indexOf(p)); return toast(pageLabel(p.meta), 'Go back', () => { const i = list.findIndex(x => x.id === from?.id); if (i >= 0) go(i); }, 4000); }
   toast(`There is no page for ${dateName(t)} yet.`, 'Add one', async () => {
-    const m = from.meta, at = slotFor(list, t), a = at < 0 ? from.meta.order : list[at].meta.order, next = list.find(x => x.meta.order > a), n = make(journal.id, next ? (a + next.meta.order) / 2 : a + 1, t.to, { y: t.y, m: t.m, d: t.d, mon: m.opt?.mon || false }, { land: !!m.land, paper: m.paper, accent: m.accent }); await db.save('p_' + n.id, n); reload(n.id);
+    const m = from.meta, at = slotFor(list, t), a = at < 0 ? from.meta.order : list[at].meta.order, next = list.find(x => x.meta.order > a), n = make(journal.id, next ? (a + next.meta.order) / 2 : a + 1, t.to, { y: t.y, m: t.m, d: t.d, mon: m.opt?.mon || false, fun: m.opt?.fun || 0 }, { land: !!m.land, paper: m.paper, accent: m.accent }); await db.save('p_' + n.id, n); reload(n.id);
   });
 }
 function askDate() {
@@ -156,8 +156,14 @@ async function deletePages(all, ids) {
   await ed.flush(); const gone = await mark([...ids], true); await reload(stay?.id);
   toast(gone.length === 1 ? 'Page deleted' : `${gone.length} pages deleted`, 'Undo', async () => { await ed.flush(); await mark(gone, false); if (journal?.id === jid) reload(ids.has(all[i].id) ? all[i].id : ed.page.id); }, 10000);
 }
+// Turns the holiday look on or off for every calendar in the journal. What she wrote stays as it is.
+async function allFun() {
+  const jid = journal.id, here = ed.page.id; await ed.flush(); const l = (await db.pages(jid)).filter(p => canBeFun(p.meta.tpl)), fun = l.some(p => !p.meta.opt?.fun) ? 1 : 0, was = new Map(l.map(p => [p.id, p.meta.opt?.fun || 0]));
+  const set = async f => { await ed.flush(); const docs = (await Promise.all(l.map(p => db.get('p_' + p.id)))).filter(p => p && (p.meta.opt?.fun || 0) !== f(p.id)); await db.saveMany(docs.map(p => ['p_' + p.id, { ...p, meta: { ...p.meta, opt: { ...p.meta.opt, fun: f(p.id) }, u: now(p.meta.u) } }])); if (journal?.id === jid) await reload(ed.page?.id || here); };
+  await set(() => fun); toast(fun ? 'Every calendar has holiday fun now' : 'The calendars are plain again', 'Undo', () => set(id => was.get(id)), 10000);
+}
 function templates(change) {
-  const m = ed.page.meta, o = { ...today(), mon: m.opt?.mon || false, ...(change ? m.opt : {}) }, look = { paper: m.paper, accent: m.accent, land: !!m.land }; let n = 1;
+  const m = ed.page.meta, o = { ...today(), mon: m.opt?.mon || false, fun: m.opt?.fun || 0, ...(change ? m.opt : {}) }, look = { paper: m.paper, accent: m.accent, land: !!m.land }; let n = 1;
   const pad = v => String(v).padStart(2, '0'), out = el('div'), ctl = el('div', { class: 'ctl' });
   let own = [], tidying = false; if (!change) db.layouts().then(l => { own = l; if (l.length) draw(); });
   const chooseOwn = async l => {
@@ -175,8 +181,9 @@ function templates(change) {
     ctl.replaceChildren(
       el('label', {}, 'Date for calendars', el('input', { type: 'date', value: `${o.y}-${pad(o.m + 1)}-${pad(o.d)}`, onchange: e => { const [y, mo, da] = e.target.value.split('-').map(Number); if (y > 1900) { Object.assign(o, { y, m: mo - 1, d: da }); draw(); } } })),
       el('label', {}, 'Week starts', el('select', { onchange: e => { o.mon = e.target.value === '1'; draw(); } }, el('option', { value: 0 }, 'Sunday'), el('option', { value: 1, selected: o.mon }, 'Monday'))),
-      !change && el('label', {}, 'How many', el('input', { type: 'number', min: 1, max: 53, value: n, onchange: e => n = Math.min(53, Math.max(1, e.target.value | 0)) })),
+      change ? '' : el('label', {}, 'How many', el('input', { type: 'number', min: 1, max: 53, value: n, onchange: e => n = Math.min(53, Math.max(1, e.target.value | 0)) })),
       el('div', { class: 'lab' }, 'Shape', el('div', { class: 'seg' }, [[false, 'Portrait'], [true, 'Landscape']].map(([v, l]) => btn(l, () => { look.land = v; draw(); }, { on: look.land === v })))),
+      el('div', { class: 'lab' }, 'Calendars', el('div', { class: 'seg' }, [[0, 'Plain'], [1, 'Holiday fun']].map(([v, l]) => btn(l, () => { o.fun = v; draw(); }, { on: (o.fun || 0) === v })))),
       el('div', { class: 'lab' }, 'Paper', swatches(Object.values(PAPERS), PAPERS[look.paper], c => { look.paper = Object.keys(PAPERS).find(k => PAPERS[k] === c); draw(); })),
       el('div', { class: 'lab' }, 'Accent', swatches(ACCENTS, look.accent, c => { look.accent = c; draw(); })));
     out.replaceChildren(...(own.length ? [el('h3', {}, 'My layouts'), el('div', { class: 'thumbs' + (tidying ? ' gone' : '') }, own.map(l => { const c = el('canvas'); thumb(c, l, 150); return el('button', { type: 'button', 'aria-label': (tidying ? 'Remove ' : 'Use ') + l.name, onclick: () => chooseOwn(l) }, c, el('span', {}, l.name)); })), el('footer', {}, btn(tidying ? 'Done' : 'Remove some', () => { tidying = !tidying; draw(); }))] : []), ...GROUPS.flatMap(g => [el('h3', {}, g), el('div', { class: 'thumbs' }, Object.entries(TEMPLATES).filter(([, t]) => t[1] === g).map(([k, t]) => { const c = el('canvas'); thumb(c, { meta: { tpl: k, ...look, opt: o }, items: {} }, 150); return el('button', { type: 'button', onclick: () => choose(k) }, c, el('span', {}, t[0])); }))]));
@@ -207,7 +214,7 @@ async function pdfSheet() {
 function menu() {
   const p = ed.page, swap = async dir => { const a = list[at], b = list[at + dir], c = list[at + 2 * dir]; if (!b) return; ed.touchMeta({ order: c ? (b.meta.order + c.meta.order) / 2 : b.meta.order + dir }); await reload(a.id); };
   const it = (l, f, o) => btn(l, () => { d.close(); f(); }, o), MODES = { draw: ['Use fingers to draw too', 'Fingers draw now. Use two fingers to move or zoom.'], move: ['Use fingers to move the page (pen draws)', 'One finger now moves the page. Your pen draws.'], smudge: ['Use fingers to smudge (pen draws)', 'Fingers smudge now. Your pen draws. Use two fingers to move or zoom.'] };
-  const d = sheet('Page', el('div', { class: 'menu' }, ...Object.entries(MODES).filter(([k]) => k !== ed.finger()).map(([k, [l, m]]) => it(l, () => { ed.setFinger(k); ed.toolbar(); toast(m); })), it('How to use Kobinnia', () => tour(ed)), it('Fit page to screen', ed.fit), !journal.cover && it('Change layout, shape, paper or date', () => templates(true)), !journal.cover && it('Go to a date', askDate), it('Birthdays and dates', showDates), !journal.cover && it("Today's question", ask), !journal.cover && it(p.meta.mark ? 'Change bookmark' : 'Bookmark this page', bookmark), it('Share or save a picture', ed.sharePicture), ...(journal.cover ? [] : [
+  const d = sheet('Page', el('div', { class: 'menu' }, ...Object.entries(MODES).filter(([k]) => k !== ed.finger()).map(([k, [l, m]]) => it(l, () => { ed.setFinger(k); ed.toolbar(); toast(m); })), it('How to use Kobinnia', () => tour(ed)), it('Fit page to screen', ed.fit), !journal.cover && it('Change layout, shape, paper or date', () => templates(true)), !journal.cover && it('Go to a date', askDate), !journal.cover && list.some(x => canBeFun(x.meta.tpl)) && it(list.some(x => canBeFun(x.meta.tpl) && !x.meta.opt?.fun) ? 'Holiday fun on every calendar' : 'Plain calendars', allFun), it('Birthdays and dates', showDates), !journal.cover && it("Today's question", ask), !journal.cover && it(p.meta.mark ? 'Change bookmark' : 'Bookmark this page', bookmark), it('Share or save a picture', ed.sharePicture), ...(journal.cover ? [] : [
     it('Save journal as PDF', pdfSheet), it('Save as my layout', saveLayout),
     it('Copy this page', async () => { await ed.flush(); const b = list[at + 1]?.meta.order ?? p.meta.order + 2, n = { id: uid(), jid: p.jid, meta: { ...p.meta, order: (p.meta.order + b) / 2, u: now() }, items: structuredClone(p.items) }; await db.save('p_' + n.id, n); reload(n.id); }),
     it('Move page earlier', () => swap(-1), { disabled: at < 1 }), it('Move page later', () => swap(1), { disabled: at >= list.length - 1 }),

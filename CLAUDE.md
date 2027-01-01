@@ -7,7 +7,7 @@ Handwriting journal and planner web app (PWA) for one person, used on an iPad (A
 - `notes/`: Obsidian vault with the project notes.
 
 ## After every change
-1. Run the tests, in parallel: `editor`, `sync`, `fonts`, `turn`, `tour`, `cover`, `color`, `paint`, `land`, `smudge`, `tape`, `stickers`, `scrap`, `scrap2`, `straight`, `hold`, `shapes`, `update`, `share`, `find`, `fill`, `coloring`, `pdf`, `daily`, `lock`, `voice`, `offline`, `shots <folder>`.
+1. Run the tests, in parallel: `editor`, `sync`, `fonts`, `turn`, `tour`, `cover`, `color`, `paint`, `land`, `smudge`, `tape`, `stickers`, `scrap`, `scrap2`, `straight`, `hold`, `shapes`, `update`, `share`, `find`, `fill`, `coloring`, `pdf`, `daily`, `lock`, `voice`, `offline`, `fun`, `shots <folder>`.
 2. If any file in `app/` changed, bump `VERSION` in `app/sw.js`, or devices keep the old copy.
 3. Add an entry to `notes/Log.md`, and to `notes/Decisions.md` for a real decision.
 4. Commit and push. The user asked for this so nothing is lost.
@@ -25,6 +25,7 @@ They use the installed Chrome.
 - Scrapbook papers, edges, frames, ribbons, stamps and clips (`scrap.js`) are saved by name. Never rename, remove or visibly change a released one.
 - Stickers are saved by name, and labels by their place in the list. Never rename or remove one, and only add labels at the end. The painted ones (`stickers4.js`) share drawing tools in `kit`, so changing a tool changes stickers already on pages.
 - `ne` on a placed sticker is its white outline: 1 is none, 0 is white. Missing means white for built-in ones and as saved for her own (`st: 1`).
+- `opt.fun` on a calendar page is the holiday look (`fun.js`). It may only fill empty space, and its pictures stay where they are once released. Moving holidays are worked out, except Lunar New Year, Passover and Hanukkah, which are a list that ends in 2040.
 - Never change a washi tape pattern that is already released (`draw.js`, `tapes.js`). Add a new one.
 - A smudge (`t: 'm'`) is a path re-applied to whatever is under it, never pixels. `er: 1` marks an eraser rub over smudged paint.
 - A paint stroke stores its path, brush and seed, never pixels. Changing a brush in `paint.js` changes paintings already made with it: add a new brush instead.

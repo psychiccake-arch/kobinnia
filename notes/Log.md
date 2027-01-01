@@ -36,3 +36,4 @@
 - Fixed "Sync problem: the database connection is closing". iPads close an app's storage while it is in the background. Kobinnia now opens it again by itself. A page that cannot be saved is kept and tried again, even after turning to another page.
 - The page arrows in the bottom corners now always show, and are bigger and easier to tap. Quick taps during a page turn are no longer lost, and a tap that slides a little still counts.
 - Fixed the All pages button in the top bar opening in "pick pages to delete".
+- Calendars can have a holiday look, with pictures and holidays for each month, and there are 15 new holiday stickers. Turn it on under **Calendars** when adding or changing a page, or for a whole journal with **Holiday fun on every calendar** in the … menu.

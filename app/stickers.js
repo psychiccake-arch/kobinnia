@@ -1,6 +1,7 @@
 // Original sticker art on a 100 x 100 canvas. Newer ones are in stickers2.js and stickers3.js, and the painted ones in stickers4.js.
 import { more, MORE_WORDS, GROUPS } from './stickers2.js';
 import { seasons, SEASON_GROUPS } from './stickers3.js';
+import { holidays, HOLIDAY_GROUP } from './stickers5.js';
 import { painted, PAINTED_GROUPS } from './stickers4.js';
 const D = '#33404a';
 const face = (x, y, s = 1) => `<g fill="${D}"><circle cx="${x - 9 * s}" cy="${y}" r="${2.6 * s}"/><circle cx="${x + 9 * s}" cy="${y}" r="${2.6 * s}"/></g><path d="M${x - 4 * s} ${y + 4 * s}q${4 * s} ${5 * s} ${8 * s} 0" fill="none" stroke="${D}" stroke-width="${2.2 * s}" stroke-linecap="round"/>`;
@@ -51,11 +52,11 @@ const ART = {
   noteblue: '<path d="M10 10h80v58L68 90H10Z" fill="#bcdcf0"/><path d="M90 68H68v22Z" fill="#86b5d3"/>'
 };
 const WORDS = [['Today', '#d9694f'], ['To do', '#3b82a0'], ['Important', '#d9543f'], ['Birthday', '#c2578a'], ['Appointment', '#7a67b8'], ['Payday', '#4d8f6b'], ['Bill due', '#a8703a'], ['Date night', '#c2578a'], ['Day off', '#4a8fc0'], ['Laundry', '#5b6470'], ['Groceries', '#4d8f6b'], ['Workout', '#d58a1f'], ['Call', '#3b82a0'], ['School', '#7a67b8'], ['Travel', '#4a8fc0'], ['Family', '#d9694f'], ['Self-care', '#8d79c7'], ['Yay!', '#d58a1f'], ...MORE_WORDS];
-Object.assign(ART, more({ face, petals, star, heart, leaf }), seasons({ face, petals, star, heart, leaf }));
+Object.assign(ART, more({ face, petals, star, heart, leaf }), seasons({ face, petals, star, heart, leaf }), holidays({ star, heart, leaf }));
 for (const n in painted) ART[n] ||= painted[n]; // a function: the art is made when it is needed. Older art always keeps its name
 
 export const NAMES = Object.keys(ART);
-export const STICKER_GROUPS = [...Object.entries(PAINTED_GROUPS), ...Object.entries({ ...GROUPS, ...SEASON_GROUPS }).map(([k, v]) => [k, v.split(' ')])];
+export const STICKER_GROUPS = [...Object.entries(PAINTED_GROUPS), ...Object.entries({ ...GROUPS, ...SEASON_GROUPS, ...HOLIDAY_GROUP }).map(([k, v]) => [k, v.split(' ')])];
 export const WORD_NAMES = WORDS.map((_, i) => 'w' + i);
 export const wordOf = n => /^w\d+$/.test(n) ? WORDS[+n.slice(1)] : null;
 export const ratio = n => { const w = wordOf(n); return w ? (w[0].length * 15 + 46) / 50 : 1; };

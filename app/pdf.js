@@ -2,12 +2,14 @@
 import { size } from './templates.js';
 import * as D from './draw.js';
 import { stickerBitmap } from './stickers.js';
+import { loaded } from './fun.js';
 import { isScrap } from './scrap.js';
 const missing = new Set(), nap = ms => new Promise(r => setTimeout(r, ms));
 // Photos and stickers load in the background: wait for them, but not forever for one that never reached this device.
 async function ready(p) {
   const wait = Object.values(p.items).filter(i => !i.d && (i.t === 'i' || (i.t === 'k' && !isScrap(i.name)))), key = i => i.asset || i.name + (i.ne ? ' plain' : ''), left = () => wait.filter(i => !missing.has(key(i)) && !(i.t === 'i' ? D.picture(i.asset, () => {}) : stickerBitmap(i.name, () => {}, !!i.ne)));
   for (let n = 0; n < 60 && left().length; n++) await nap(50); left().forEach(i => missing.add(key(i)));
+  if (p.meta.opt?.fun) { const c = document.createElement('canvas'); c.width = c.height = 1; D.drawPage(c.getContext('2d'), p, null, () => {}); for (let n = 0; n < 100 && !loaded(); n++) await nap(30); }
   if (p.meta.tpl === 'cover') { const c = document.createElement('canvas'); c.width = c.height = 1; let done = 0; D.drawPage(c.getContext('2d'), p, null, () => done = 1); for (let n = 0; n < 40 && !done; n++) await nap(20); }
 }
 // Paper sizes in inches. Everything but paint, photos and stickers is redrawn at the full size, so it stays sharp.

@@ -14,3 +14,4 @@
 - Voice notes are stored as squeezed plain sound (IMA ADPCM in an `a_` doc), not the recorder's own format. iPads and Android tablets record differently, and this plays on both. About 2.7 MB for 3 minutes.
 - Painted stickers (`stickers4.js`) are drawn by recipes in code, not stored as pictures. They add little to the download, work offline and come out the same on every device.
 - The outline choice is saved on each placed sticker (`ne`), not on the sticker itself. Everything already on a page looks the same until she changes it, and her own saved pictures are never altered.
+- The holiday look is a setting on a calendar page, not new layouts. That way she can turn it on for pages she has already written on, and nothing moves.

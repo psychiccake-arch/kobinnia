@@ -28,10 +28,12 @@
 - Seasonal packs: 44 stickers, 8 tapes and 8 papers for spring, summer, fall, Halloween, winter holidays and Valentine's
 - 66 painted stickers in a more realistic style: watercolor flowers, leaves and wildlife, and vintage ink sketches
 - A white outline or no outline on any sticker or label, chosen in the picker or changed later
-- Shapes, washi tape in 28 patterns, typed text in 5 fonts, photos, 215 picture stickers in tabs and 36 label stickers
+- Shapes, washi tape in 28 patterns, typed text in 5 fonts, photos, 230 picture stickers in tabs and 36 label stickers
 - Her own fonts: T tool, **Font**, **Add a font**
 - Select, move, resize, turn, duplicate, undo and redo
 - 36 page layouts: calendars, trackers, lists, journaling and plain paper, on 8 paper colors
+- Holiday fun for calendars: a garland, pictures for each month and the holidays on their days. For one page, a new planner or a whole journal at once
+- 15 holiday stickers
 - Portrait or landscape, for a whole journal or one page
 - Year planners made in one step, with or without every week
 - Works with no internet, syncs when it is back

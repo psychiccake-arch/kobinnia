@@ -1,7 +1,8 @@
 // Original page layouts, drawn in code. Page size is 1000 x 1400 units.
 import { drawCover } from './covers.js';
 import { paper } from './paint.js';
-import { on } from './dates.js';
+import { on as mine } from './dates.js';
+import * as fun from './fun.js';
 import { landscape } from './landscape.js';
 import { COLORING, isColoring, drawLines } from './coloring.js';
 export const W = 1000, H = 1400;
@@ -12,6 +13,9 @@ export const isDark = p => p === 'Night';
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const UI = 'Nunito', HEAD = 'Lora';
+
+let jolly = null; // set while a calendar with the holiday look is being drawn
+const on = (y, m, d) => jolly ? fun.mixed(mine(y, m, d), y, m, d) : mine(y, m, d);
 
 function kit(g, o) {
   const dark = isDark(o.paper), c = {
@@ -26,14 +30,19 @@ function kit(g, o) {
     pills(l, x, y, w, max = 2, row = false) {
       if (!l.length) return; g.save(); g.font = `400 15px ${UI}`; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; const wide = t => g.measureText(t).width, extra = l.length - max;
       const all = extra <= 0 ? l : max < 2 ? [{ ...l[0], tail: ` +${extra}` }] : [...l.slice(0, max - 1), { c: '#d8d2c4', n: `+${extra + 1} more` }], each = row ? Math.min(230, w / all.length) : w;
-      const boxes = all.map(e => { let s = e.n; const tail = e.tail || '', room = each - 16 - wide(tail); if (wide(s) > room) { while (s.length > 1 && wide(s + '…') > room) s = s.slice(0, -1); s = s.trimEnd() + '…'; } return { c: e.c, s: s + tail, w: row ? wide(s + tail) + 14 : each - 2 }; });
-      let px = row ? x + w - boxes.reduce((n, b) => n + b.w + 5, -5) : x; boxes.forEach((b, i) => { const py = row ? y : y - (boxes.length - i) * 23; c.box(px, py, b.w, 21, 6, b.c); g.fillStyle = '#20302f'; g.fillText(b.s, px + 7, py + 15.5); if (row) px += b.w + 5; }); g.restore();
+      const boxes = all.map(e => { let s = e.n; const tail = e.tail || '', room = each - 16 - wide(tail); let px = 15; if (e.fun) while (px > 10 && wide(s) > room) g.font = `400 ${px -= .5}px ${UI}`; const back = () => g.font = `400 15px ${UI}`; if (wide(s) > room) { while (s.length > 1 && wide(s + '…') > room) s = s.slice(0, -1); s = s.trimEnd() + '…'; } const r = { c: e.c, s: s + tail, px, w: row ? wide(s + tail) + 14 : each - 2 }; back(); return r; });
+      let px = row ? x + w - boxes.reduce((n, b) => n + b.w + 5, -5) : x; boxes.forEach((b, i) => { const py = row ? y : y - (boxes.length - i) * 23; c.box(px, py, b.w, 21, 6, b.c); g.fillStyle = '#20302f'; g.font = `400 ${b.px}px ${UI}`; g.fillText(b.s, px + 7, py + 15.5); if (row) px += b.w + 5; }); g.restore();
     },
+    deco(m, x, y) { if (jolly && !o.spots) fun.small(g, m, x, y, 37, dark, jolly.redraw); },
     dayspot(x, y, w, h, d) { c.spot(x, y, w, h, 'day', d.getDate(), d.getMonth(), d.getFullYear()); },
     ln(x1, y1, x2, y2, w = 1.4, col = c.line) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); },
     box(x, y, w, h, r = 10, fill) { g.beginPath(); g.roundRect(x, y, w, h, r); if (fill) { g.fillStyle = fill; g.fill(); } else { g.strokeStyle = c.line; g.lineWidth = 1.6; g.stroke(); } },
     tint(x, y, w, h, r = 10, a = dark ? .3 : .16) { g.save(); g.globalAlpha = a; c.box(x, y, w, h, r, c.accent); g.restore(); },
-    title(s, sub) { c.text(s, 60, 112, 54, { f: HEAD }); const R = (o.land ? H : W) - 60; if (sub) c.text(sub, R, 108, 24, { al: 'right', c: c.mute }); c.ln(60, 138, R, 138, 3, c.accent); },
+    title(s, sub) {
+      const R = (o.land ? H : W) - 60;
+      if (jolly && !o.spots) { g.font = `400 54px ${HEAD}`; const a = 60 + g.measureText(s).width + 20; g.font = `400 24px ${UI}`; const b = R - (sub ? g.measureText(sub).width + 20 : 0); fun.garland(g, jolly.m, R + 60, dark); fun.banner(g, jolly.m, a, b, dark, jolly.redraw, jolly.year); }
+      c.text(s, 60, 112, 54, { f: HEAD }); if (sub) c.text(sub, R, 108, 24, { al: 'right', c: c.mute }); c.ln(60, 138, R, 138, 3, c.accent);
+    },
     rules(x, y, w, h, gap = 40) { for (let v = y + gap; v <= y + h + .1; v += gap) c.ln(x, v, x + w, v, 1.2); },
     checks(x, y, w, h, gap = 44) { for (let v = y + gap; v <= y + h + .1; v += gap) { c.box(x, v - 26, 20, 20, 5); c.ln(x + 32, v, x + w, v, 1.2); } },
     sec(name, x, y, w, h, kind, gap) {
@@ -62,16 +71,16 @@ const range = o => { const w = weekDays(o); return `${short(w[0])} – ${short(w
 const ev = d => on(d.getFullYear(), d.getMonth(), d.getDate());
 function mini(c, y, m, x, top, w, size, head = true) {
   const o = c.o, cw = w / 7, off = (new Date(y, m, 1).getDay() - first(o) + 7) % 7;
-  c.spot(x, top - size * 1.4, w, size * 1.9, 'month', 1, m, y); if (head) c.text(MONTHS[m], x + 4, top, size * 1.35, { b: 1, c: c.accent });
+  c.spot(x, top - size * 1.4, w, size * 1.9, 'month', 1, m, y); if (head) { c.text(MONTHS[m], x + 4, top, size * 1.35, { b: 1, c: c.accent }); if (jolly && !o.spots) fun.small(c.g, m, x + w - size * 1.9, top - size * 1.45, size * 1.8, isDark(o.paper), jolly.redraw); }
   names(o).forEach((n, i) => c.text(n[0], x + cw * (i + .5), top + size * 1.7, size * .8, { al: 'center', c: c.mute }));
   for (let d = 1; d <= dim(y, m); d++) { const k = d - 1 + off, e = on(y, m, d)[0]; if (e) { c.g.save(); c.g.globalAlpha = .75; c.g.fillStyle = e.c; c.g.beginPath(); c.g.arc(x + cw * (k % 7 + .5), top + size * (2.78 + 1.4 * (k / 7 | 0)), size * .66, 0, 7); c.g.fill(); c.g.restore(); } c.spot(x + cw * (k % 7), top + size * (2.1 + 1.4 * (k / 7 | 0)), cw, size * 1.4, 'day', d, m, y); c.text(d, x + cw * (k % 7 + .5), top + size * (3.1 + 1.4 * (k / 7 | 0)), size * .92, { al: 'center' }); }
 }
 function month(c, x, y, w, h) {
   const { o, g } = c, off = (new Date(o.y, o.m, 1).getDay() - first(o) + 7) % 7, n = dim(o.y, o.m), rows = Math.ceil((off + n) / 7), cw = w / 7, rh = (h - 40) / rows;
-  names(o).forEach((d, i) => { c.tint(x + cw * i + 1, y, cw - 2, 36, 6); c.text(cw > 100 ? d.slice(0, 3) : d[0], x + cw * (i + .5), y + 26, 20, { al: 'center', b: 1 }); });
+  names(o).forEach((d, i) => { if (jolly) { g.save(); g.globalAlpha = isDark(o.paper) ? .4 : .6; c.box(x + cw * i + 1, y, cw - 2, 36, 6, fun.tone(o.m, i)); g.restore(); } else c.tint(x + cw * i + 1, y, cw - 2, 36, 6); c.text(cw > 100 ? d.slice(0, 3) : d[0], x + cw * (i + .5), y + 26, 20, { al: 'center', b: 1 }); });
   for (let k = 0; k < rows * 7; k++) {
     const cx = x + cw * (k % 7), cy = y + 40 + rh * (k / 7 | 0), d = k - off + 1;
-    if (d < 1 || d > n) c.tint(cx + 1, cy + 1, cw - 2, rh - 2, 4, .06); else { c.text(d, cx + 10, cy + 29, 23, { b: 1 }); c.spot(cx, cy, Math.min(cw, 64), 44, 'day', d); c.pills(on(o.y, o.m, d), cx + 4, cy + rh - 2, cw - 6, rh > 150 ? 3 : 2); }
+    if (d < 1 || d > n) { c.tint(cx + 1, cy + 1, cw - 2, rh - 2, 4, .06); if (jolly && !o.spots) fun.spare(g, cx, cy, cw, rh, o.m, k, isDark(o.paper), jolly.redraw); } else { if (jolly && !o.spots) fun.dayPic(g, cx, cy, cw, rh, o.y, o.m, d, isDark(o.paper), jolly.redraw); c.text(d, cx + 10, cy + 29, 23, { b: 1 }); c.spot(cx, cy, Math.min(cw, 64), 44, 'day', d); c.pills(on(o.y, o.m, d), cx + 4, cy + rh - 2, cw - 6, rh > 150 ? 3 : 2); }
     g.strokeStyle = c.line; g.lineWidth = 1.3; g.strokeRect(cx, cy, cw, rh);
   }
 }
@@ -92,7 +101,7 @@ export const TEMPLATES = {
     c.title(MONTHS[c.o.m], c.o.y); c.sec('Goals', 50, 165, 230, 370, 'checks'); c.sec('Birthdays', 50, 560, 230, 370, 'rules'); c.sec('Don\'t forget', 50, 955, 230, 385, 'rules'); month(c, 300, 165, 650, 1175);
   }, 'month'],
   year: ['Year at a glance', 'Calendars', c => { c.title(String(c.o.y), 'Year at a glance'); for (let m = 0; m < 12; m++) mini(c, c.o.y, m, 60 + (m % 3) * 303, 205 + (m / 3 | 0) * 295, 274, 24); }, 'year'],
-  yearplan: ['Year planner boxes', 'Calendars', c => { c.title(String(c.o.y), 'Big plans'); for (let m = 0; m < 12; m++) { c.sec(MONTHS[m], 50 + (m % 3) * 305, 165 + (m / 3 | 0) * 298, 290, 280, 'rules', 38); c.spot(50 + (m % 3) * 305, 165 + (m / 3 | 0) * 298, 290, 40, 'month', 1, m); } }, 'year'],
+  yearplan: ['Year planner boxes', 'Calendars', c => { c.title(String(c.o.y), 'Big plans'); for (let m = 0; m < 12; m++) { c.sec(MONTHS[m], 50 + (m % 3) * 305, 165 + (m / 3 | 0) * 298, 290, 280, 'rules', 38); c.deco(m, 300 + (m % 3) * 305, 166 + (m / 3 | 0) * 298); c.spot(50 + (m % 3) * 305, 165 + (m / 3 | 0) * 298, 290, 40, 'month', 1, m); } }, 'year'],
   week: ['Week, boxes', 'Calendars', c => {
     c.title('This week', range(c.o)); weekDays(c.o).forEach((d, i) => { const x = 50 + (i % 2) * 457, y = 165 + (i / 2 | 0) * 298; c.sec(DAYS[d.getDay()] + '  ' + d.getDate(), x, y, 443, 280, 'rules', 38); c.dayspot(x, y, 443, 40, d); c.pills(ev(d), x + 190, y + 9.5, 245, 2, true); });
     c.sec('Notes', 507, 1059, 443, 280, 'box');
@@ -146,12 +155,18 @@ for (const k in COLORING) TEMPLATES[k] = [COLORING[k], 'Coloring', () => {}];
 const WIDE = landscape({ MONTHS, DAYS, HEAD, dim, weekDays, range, mini, month, ev });
 export const GROUPS = ['Calendars', 'Trackers', 'Lists', 'Journaling', 'Coloring', 'Paper'];
 
+// The holiday look (opt.fun) is for calendars only. A week belongs to the month most of it is in.
+export const canBeFun = tpl => TEMPLATES[tpl]?.[1] === 'Calendars';
+function lay(meta, t, g, o, redraw) {
+  if (o.fun && canBeFun(meta.tpl)) jolly = { m: meta.tpl.startsWith('week') ? weekDays(o)[3].getMonth() : o.m, year: meta.tpl.startsWith('year'), redraw };
+  try { (meta.land ? WIDE[meta.tpl] : t[2])(kit(g, o)); } finally { jolly = null; }
+}
 export function drawTemplate(g, meta, redraw) {
   if (meta.tpl === 'cover') { g.save(); drawCover(g, meta.opt, redraw, meta.land); return g.restore(); }
   g.fillStyle = PAPERS[meta.paper] || '#fff'; g.fillRect(0, 0, ...size(meta));
   if (isColoring(meta.tpl)) return drawLines(g, meta.tpl, ...size(meta), isDark(meta.paper));
   const t = TEMPLATES[meta.tpl], n = new Date(), o = { y: n.getFullYear(), m: n.getMonth(), d: n.getDate(), ...meta.opt, paper: meta.paper, accent: meta.accent, land: meta.land };
-  if (t) { g.save(); (meta.land ? WIDE[meta.tpl] : t[2])(kit(g, o)); g.restore(); }
+  if (t) { g.save(); lay(meta, t, g, o, redraw); g.restore(); }
 }
 // Coloring pages keep their lines on top of the paint.
 export const drawOver = (g, meta) => { if (isColoring(meta.tpl)) drawLines(g, meta.tpl, ...size(meta), isDark(meta.paper)); };
@@ -160,7 +175,7 @@ let scratch = null; const known = new Map();
 export function spots(meta) {
   const t = TEMPLATES[meta.tpl]; if (!t?.[3] || meta.opt?.y == null) return []; const key = JSON.stringify([meta.tpl, !!meta.land, meta.opt]); if (known.has(key)) return known.get(key);
   scratch ||= Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d'); const o = { ...meta.opt, paper: meta.paper, accent: meta.accent, land: meta.land, spots: [] };
-  scratch.save(); (meta.land ? WIDE[meta.tpl] : t[2])(kit(scratch, o)); scratch.restore(); const u = ['monthnotes', 'monthfocus'].includes(meta.tpl) ? 'month' : meta.tpl.startsWith('week') ? 'week' : meta.tpl;
+  scratch.save(); lay(meta, t, scratch, o); scratch.restore(); const u = ['monthnotes', 'monthfocus'].includes(meta.tpl) ? 'month' : meta.tpl.startsWith('week') ? 'week' : meta.tpl;
   if (['month', 'week', 'day'].includes(u)) o.spots.push({ box: [50, 50, 620, 84], title: 1, to: u === 'month' ? 'year' : 'month', y: o.y, m: o.m, d: 1 }); // the title goes one step back up
   const out = o.spots; known.set(key, out); return out;
 }
