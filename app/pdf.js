@@ -17,7 +17,7 @@ export const SHEETS = { book: ['Journal size', 0, 0], letter: ['Letter, 8.5 × 1
 export const isPoster = s => SHEETS[s][1] > 11;
 const TILE = 2400; // iPads refuse very large canvases, so big pages are made in pieces
 export async function makePdf(pages, title, step, stopped, sheet = 'book') {
-  const enc = new TextEncoder(), parts = [], at = [], c = document.createElement('canvas'); let len = 0, id = 3; const add = x => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; }, obj = (n, head, body) => { at[n] = len; add(`${n} 0 obj\n${head}\n`); if (body) { add('stream\n'); add(body); add('\nendstream\n'); } add('endobj\n'); }, f3 = v => +v.toFixed(3);
+  const enc = new TextEncoder(); let parts = []; const at = [], c = document.createElement('canvas'); let len = 0, id = 3; const add = x => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; }, obj = (n, head, body) => { at[n] = len; add(`${n} 0 obj\n${head}\n`); if (body) { add('stream\n'); add(body); add('\nendstream\n'); } add('endobj\n'); }, f3 = v => +v.toFixed(3);
   add('%PDF-1.4\n'); add(new Uint8Array([37, 226, 227, 207, 211, 10])); const hex = 'FEFF' + [...title].flatMap(ch => ch.length > 1 ? [ch.charCodeAt(0), ch.charCodeAt(1)] : [ch.charCodeAt(0)]).map(v => v.toString(16).padStart(4, '0')).join('').toUpperCase();
   obj(1, '<< /Type /Catalog /Pages 2 0 R >>'); obj(3, `<< /Title <${hex}> /Producer (Kobinnia) >>`); const kids = [];
   for (let i = 0; i < pages.length; i++) {
@@ -29,6 +29,7 @@ export async function makePdf(pages, title, step, stopped, sheet = 'book') {
       const img = new Uint8Array(await b.arrayBuffer()), o = ++id, q = fit / k; obj(o, `<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.length} >>`, img); res += `/P${n} ${o} 0 R `; draw += `q ${f3(w * q)} 0 0 ${f3(h * q)} ${f3(X + x * q)} ${f3(ph * 72 - Y - (y + h) * q)} cm /P${n} Do Q\n`; await nap(0);
     }
     const body = ++id, n = ++id; obj(body, `<< /Length ${draw.length} >>`, draw); obj(n, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${f3(pw * 72)} ${f3(ph * 72)}] /Resources << /XObject << ${res}>> >> /Contents ${body} 0 R >>`); kids.push(`${n} 0 R`);
+    parts = [new Blob(parts)]; // hand finished pages to the browser, so a long journal at poster size does not fill the iPad's memory
   }
   obj(2, `<< /Type /Pages /Count ${pages.length} /Kids [${kids.join(' ')}] >>`); const x = len; add(`xref\n0 ${at.length}\n0000000000 65535 f \n`); for (let n = 1; n < at.length; n++) add(String(at[n]).padStart(10, '0') + ' 00000 n \n'); add(`trailer\n<< /Size ${at.length} /Root 1 0 R /Info 3 0 R >>\nstartxref\n${x}\n%%EOF\n`); c.width = c.height = 0; return new Blob(parts, { type: 'application/pdf' });
 }

@@ -43,3 +43,4 @@
 - Long names of birthdays and dates wrap onto more lines on calendars instead of being cut off. On week pages they also get smaller to fit.
 - Names of dates and holidays are centered on calendars. Each birthday or date can be lined up left, center or right, and its box can fill the day or fit the words.
 - Text boxes on pages can be made wider or narrower by dragging either side, shrunk with **Fit box to words**, and lined up left, center or right.
+- Poster sizes of the PDF, like 18 x 24 inches, work for the whole journal now, not only one page.

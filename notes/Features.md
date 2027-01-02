@@ -18,7 +18,7 @@
 - Recently deleted pages and journals can be brought back
 - Fill bucket: tap inside a shape, a calendar box or a coloring page
 - 9 original coloring pages. Paint never covers the lines
-- Save a journal as a PDF with its cover, or one page as a poster up to 24 x 36 inches
+- Save a page or a whole journal as a PDF, with its cover, at any size up to 24 x 36 inches
 - Her own layouts, saved from any decorated page
 - Birthdays and dates: added once, shown on every calendar
 - A question to write about each day
