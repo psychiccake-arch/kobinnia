@@ -51,6 +51,9 @@ export function wrap(g, text, w) {
 const meas = document.createElement('canvas').getContext('2d');
 export function textHeight(it) { meas.font = `${it.size}px "${it.font}", Nunito`; return wrap(meas, it.text, it.w).length * it.size * 1.3; }
 
+// The box made just wide enough for its words. The side the words line up on stays where it is.
+export function fitText(it) { meas.font = `${it.size}px "${it.font}", Nunito`; const w = Math.max(20, Math.ceil(Math.max(...wrap(meas, it.text, it.w).map(l => meas.measureText(l.trimEnd()).width))) + 2), d = it.al === 'c' ? 0 : (w - it.w) / 2 * (it.al === 'r' ? -1 : 1), r = it.rot || 0; return { ...it, w, x: it.x + d * Math.cos(r), y: it.y + d * Math.sin(r) }; }
+
 export const TAPES = ['stripes', 'dots', 'gingham', 'hearts', 'waves', 'plain', ...Object.keys(MORE)];
 export function drawTape(g, it) {
   const [x1, y1, x2, y2] = it.pts, L = Math.max(10, Math.hypot(x2 - x1, y2 - y1)), h = it.w;
@@ -103,7 +106,8 @@ export function drawItem(g, it, dark, redraw) {
     g.translate(it.x, it.y); g.rotate(it.rot || 0);
     if (it.t === 't') {
       g.font = `${it.size}px "${it.font}", Nunito`; g.fillStyle = it.c; g.textBaseline = 'middle';
-      wrap(g, it.text, it.w).forEach((l, i) => g.fillText(l, -it.w / 2, -it.h / 2 + (i + .5) * it.size * 1.3));
+      const al = it.al === 'c' ? 0 : it.al === 'r' ? .5 : -.5; if (it.al) g.textAlign = ['left', 'center', 'right'][al * 2 + 1]; // al: c is center, r is right, missing is left
+      wrap(g, it.text, it.w).forEach((l, i) => g.fillText(it.al ? l.trimEnd() : l, it.w * al, -it.h / 2 + (i + .5) * it.size * 1.3));
     } else if (it.t === 'p') it.flap ? drawFlap(g, it, lifted.has(it.id)) : drawPaper(g, it);
     else if (it.t === 'v') drawVoice(g, it);
     else if (it.t === 'i' && it.fr) drawFramed(g, it, picture(it.asset, redraw));

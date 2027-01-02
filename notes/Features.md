@@ -34,6 +34,7 @@
 - 36 page layouts: calendars, trackers, lists, journaling and plain paper, on 8 paper colors
 - Holiday fun for calendars: a garland, pictures for each month and the holidays on their days. For one page, a new planner or a whole journal at once
 - Choose which holidays show. The big ones are on to begin with, and there are more to turn on
+- Text boxes that can be resized, fitted to their words, and lined up left, center or right
 - Dates and birthdays in any color, or just the words with nothing behind them
 - The version number, under the journals. Tap it to look for a new one
 - 15 holiday stickers

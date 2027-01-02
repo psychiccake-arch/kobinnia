@@ -95,3 +95,5 @@ h2{font:24px/1.2 Lora,serif;margin:0}h3{font-size:16px;margin:22px 0 8px}
 
 #version{display:block;margin:36px auto 0;min-height:44px;padding:8px 20px 16px;border:0;background:none;color:var(--mute);font:14px Nunito,sans-serif;cursor:pointer}
 .hols{gap:0}.form.hols .chk{grid-template-columns:auto 1fr auto}.hols .chk span{flex:1}.hols small{color:var(--mute);font-size:14px}
+
+.grip{position:absolute;width:44px;height:44px;min-height:0;margin:-22px 0 0 -22px;padding:0;border:0;background:none!important;touch-action:none;cursor:ew-resize;z-index:2}.grip:before{content:"";position:absolute;left:17px;top:6px;width:10px;height:32px;border-radius:5px;background:var(--pine);border:2px solid #fff;box-sizing:border-box}

@@ -39,11 +39,12 @@ function kit(g, o) {
       const fit = (e, room, tries) => { for (const [px, n] of tries) { font(px); const r = wrap(text(e), room, n); if (r) return { px, r }; } const [px, n] = tries[tries.length - 1]; font(px); return { px, r: chop(e, room, n) }; };
       const sizes = (from, to, n) => { const o = []; for (let p = from; p >= to; p -= .5) o.push([p, n]); return o; };
       let spare = tall ? Math.max(all.length, Math.floor((tall - 5 * all.length) / 16)) : max + 2, boxes; font(15); const need = all.map(e => wide(text(e)) + 14), roomy = need.reduce((n, v) => n + v + 5, -5) <= w, each = row ? (w - 5 * (all.length - 1)) / all.length : w - 2;
-      boxes = all.map((e, i) => { const n = Math.max(1, spare - (all.length - i - 1)), f = row ? roomy ? { px: 15, r: [text(e)] } : fit(e, each - 14, [...sizes(15, 11, 1), ...sizes(12, 10.5, 2)]) : fit(e, w - 16, [...(e.fun ? sizes(15, 10, 1) : []), ...sizes(15, all.length > 1 ? 10 : 11.5, n)]); spare -= f.r.length; font(f.px); return { ...f, c: e.c, w: row ? Math.max(...f.r.map(wide)) + 14 : each, h: row ? f.r.length > 1 ? 30 : 21 : 21 + (f.r.length - 1) * 16 }; });
+      boxes = all.map((e, i) => { const n = Math.max(1, spare - (all.length - i - 1)), f = row ? roomy ? { px: 15, r: [text(e)] } : fit(e, each - 14, [...sizes(15, 11, 1), ...sizes(12, 10.5, 2)]) : fit(e, w - 16, [...(e.fun ? sizes(15, 10, 1) : []), ...sizes(15, all.length > 1 ? 10 : 11.5, n)]); spare -= f.r.length; font(f.px); return { ...f, c: e.c, al: e.al || 'c', w: row || e.fit ? Math.max(...f.r.map(wide)) + 14 : each, h: row ? f.r.length > 1 ? 30 : 21 : 21 + (f.r.length - 1) * 16 }; });
       let px = row ? x + w - boxes.reduce((n, b) => n + b.w + 5, -5) : x, up = y - boxes.reduce((n, b) => n + b.h + 2, 0);
-      for (const b of boxes) {
+      const start = px; for (const b of boxes) { // words are in the middle unless she says otherwise, and so is a box that fits its words
+        const al = { l: 0, c: .5, r: 1 }[b.al]; if (!row) px = start + (each - b.w) * al; g.textAlign = ['left', 'center', 'right'][al * 2];
         const py = row ? y - (b.h - 21) / 2 : up, bare = b.c === 'none'; if (!bare) c.box(px, py, b.w, b.h, 6, b.c); if (!bare && pale(b.c)) { g.strokeStyle = '#9aa5a3'; g.lineWidth = 1.2; g.beginPath(); g.roundRect(px + .6, py + .6, b.w - 1.2, b.h - 1.2, 5.4); g.stroke(); }
-        g.fillStyle = bare ? c.ink : deep(b.c) ? '#fff' : '#20302f'; font(b.px); b.r.forEach((t, i) => g.fillText(t, px + 7, py + (row && b.r.length > 1 ? 12.5 + i * 12.5 : 15.5 + i * 16))); if (row) px += b.w + 5; else up += b.h + 2;
+        g.fillStyle = bare ? c.ink : deep(b.c) ? '#fff' : '#20302f'; font(b.px); b.r.forEach((t, i) => g.fillText(t, px + 7 + (b.w - 14) * al, py + (row && b.r.length > 1 ? 12.5 + i * 12.5 : 15.5 + i * 16))); if (row) px += b.w + 5; else up += b.h + 2;
       }
       g.restore();
     },
