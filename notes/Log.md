@@ -44,3 +44,4 @@
 - Names of dates and holidays are centered on calendars. Each birthday or date can be lined up left, center or right, and its box can fill the day or fit the words.
 - Text boxes on pages can be made wider or narrower by dragging either side, shrunk with **Fit box to words**, and lined up left, center or right.
 - Poster sizes of the PDF, like 18 x 24 inches, work for the whole journal now, not only one page.
+- The cover can be left out of the PDF with **Include the cover**. The choice is remembered on each device.
